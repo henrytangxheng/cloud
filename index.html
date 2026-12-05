@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>小游戏合集</title>
+<style>
+  :root { --bg:#12343a; --card:#f6f1e7; --ink:#1c2b2e; --teal:#1f8a70; --amber:#e8a317; --dim:#5c6b6e; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"PingFang SC","Noto Sans SC",sans-serif; }
+  body { display:flex; justify-content:center; }
+  #app { width:min(430px, 100vw); min-height:100%; background:linear-gradient(#1a4a46,#0e2c30); color:var(--card); position:relative; overflow:hidden; }
+  button { min-height:48px; min-width:48px; border:0; border-radius:14px; font-size:18px; font-weight:700; background:var(--amber); color:#2a1c04; padding:0 18px; }
+  button.ghost { background:transparent; color:var(--card); border:2px solid var(--card); }
+  button:disabled { opacity:.4; }
+  h1 { font-size:32px; margin:28px 20px 8px; }
+  p.lead { margin:0 20px 20px; color:#d5ece8; }
+  .menu { display:flex; flex-direction:column; gap:12px; padding:8px 20px 28px; }
+  .menu button { height:72px; font-size:22px; text-align:left; }
+  .top { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; gap:8px; }
+  .top h2 { margin:0; font-size:22px; }
+  .panel { margin:8px 16px; background:rgba(246,241,231,.12); border-radius:16px; padding:12px; }
+  .row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; padding:10px 16px 20px; }
+  .cards { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; padding:12px; }
+  .card { width:64px; height:96px; border-radius:10px; background:var(--card); color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; border:3px solid transparent; }
+  .card.on { border-color:var(--teal); transform:translateY(-8px); }
+  .card small { font-weight:600; color:var(--dim); }
+  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; padding:16px; }
+  .lamp { aspect-ratio:1; border-radius:16px; background:#234248; font-size:28px; }
+  .lamp.on { background:var(--amber); }
+  canvas { width:min(398px, calc(100vw - 32px)); height:auto; margin:8px auto; display:block; background:#163e3a; border-radius:16px; touch-action:none; }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const app = document.querySelector("#app");
+const SUITS = ["灯","鱼","伞","茶"];
+const BEST_KEY = "xiangko-best";
+
+function showMenu() {
+  app.innerHTML = `
+    <h1>小游戏合集</h1>
+    <p class="lead">竖屏试玩。三款都能离线打完。</p>
+    <div class="menu">
+      <button id="go-tile">夜摊<br><small style="font-weight:500">组三张牌，过六个摊</small></button>
+      <button id="go-run">巷口<br><small style="font-weight:500">三车道跑酷，捡风铃</small></button>
+      <button id="go-lamp">拼灯<br><small style="font-weight:500">点亮灯格，十二关</small></button>
+    </div>`;
+  document.getElementById("go-tile").onclick = startTile;
+  document.getElementById("go-run").onclick = startRun;
+  document.getElementById("go-lamp").onclick = startLamp;
+}
+
+function deck() {
+  const cards = [];
+  for (const s of SUITS) for (let n = 1; n <= 9; n++) cards.push({s, n, wild:false});
+  for (let i = 0; i < 4; i++) cards.push({s:"灯", n:0, wild:true});
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
+}
+function label(c) { return c.wild ? "万能" : c.s + c.n; }
+
+function isSet(sel) {
+  if (sel.length !== 3) return false;
+  const fixed = sel.filter(c => !c.wild);
+  if (fixed.length === 0) return true;
+  const suit = fixed[0].s;
+  if (fixed.some(c => c.s !== suit)) return false;
+  const ranks = fixed.map(c => c.n).sort((a,b)=>a-b);
+  const same = ranks.every(n => n === ranks[0]);
+  if (same) return true;
+  const need = 3 - fixed.length;
+  if (need === 0) return ranks[2] - ranks[0] === 2 && new Set(ranks).size === 3;
+  if (need === 1) {
+    if (ranks[1] - ranks[0] === 1) return true;
+    if (ranks[1] - ranks[0] === 2) return true;
+    return false;
+  }
+  return true;
+}
+function setScore(sel) {
+  const fixed = sel.filter(c => !c.wild);
+  if (!fixed.length) return 15;
+  const suit = fixed[0].s;
+  const ranks = fixed.map(c => c.n).sort((a,b)=>a-b);
+  const same = ranks.every(n => n === ranks[0]);
+  let vals = ranks.slice();
+  const holes = 3 - ranks.length;
+  if (same) { for (let i = 0; i < holes; i++) vals.push(ranks[0]); }
+  else if (holes === 0) vals = ranks;
+  else if (holes === 1 && ranks[1] - ranks[0] === 1) {
+    vals = [ranks[0] - 1, ...ranks].filter(n => n >= 1);
+    if (vals.length < 3) vals = [...ranks, ranks[1] + 1];
+  } else if (holes === 1) {
+    vals = [ranks[0], (ranks[0] + ranks[1]) / 2, ranks[1]];
+  } else vals = [ranks[0], ranks[0] + 1, ranks[0] + 2];
+  return vals.reduce((a,b)=>a+b,0);
+}
+
+function startTile() {
+  const pile = deck();
+  const state = { stall:0, swaps:2, bonus:false, hand:[], sel:new Set(), msg:"" };
+  const targets = [8,10,12,14,16,18];
+  function draw(n) { while (n-- && pile.length) state.hand.push(pile.pop()); }
+  function deal() { state.hand = []; state.sel = new Set(); state.swaps = 2; draw(5); state.msg = ""; render(); }
+  function render() {
+    const t = targets[state.stall];
+    const needFish = state.stall >= 3 ? "，必须含鱼" : "";
+    app.innerHTML = `
+      <div class="top"><button class="ghost" id="back">返回</button><h2>夜摊 ${state.stall+1}/6</h2></div>
+      <div class="panel">目标点数至少 ${t}${needFish}<br>剩余换牌 ${state.swaps} 次<div>${state.msg}</div></div>
+      <div class="cards" id="cards"></div>
+      <div class="row">
+        <button id="play">打出</button>
+        <button id="swap">换一张</button>
+        <button id="ad" ${state.bonus?"":"disabled"}>看视频再换一次</button>
+      </div>`;
+    const box = document.getElementById("cards");
+    state.hand.forEach((c,i) => {
+      const el = document.createElement("div");
+      el.className = "card" + (state.sel.has(i) ? " on" : "");
+      el.innerHTML = `<div>${c.wild ? "笼" : c.s}</div><small>${c.wild ? "万能" : c.n}</small>`;
+      el.onclick = () => { state.sel.has(i) ? state.sel.delete(i) : state.sel.add(i); render(); };
+      box.appendChild(el);
+    });
+    document.getElementById("back").onclick = showMenu;
+    document.getElementById("play").onclick = () => {
+      const sel = [...state.sel].sort((a,b)=>a-b).map(i => state.hand[i]);
+      if (!isSet(sel)) { state.msg = "需要三张：同类，或同类顺子。"; render(); return; }
+      if (state.stall >= 3 && !sel.some(c => c.wild || c.s === "鱼")) { state.msg = "这一摊必须含鱼。"; render(); return; }
+      const score = setScore(sel);
+      if (score < t) { state.msg = `点数 ${score}，还不够。`; render(); return; }
+      state.stall++;
+      if (state.stall >= 6) { winTile(); return; }
+      state.msg = `过摊，点数 ${score}。`;
+      deal();
+    };
+    document.getElementById("swap").onclick = () => {
+      if (state.sel.size !== 1 || state.swaps <= 0) { state.msg = "先点一张，再换。"; render(); return; }
+      const i = [...state.sel][0];
+      if (!pile.length) { state.msg = "牌库空了。"; render(); return; }
+      state.hand[i] = pile.pop();
+      state.swaps--; state.sel.clear();
+      if (state.swaps === 0) state.bonus = true;
+      render();
+    };
+    document.getElementById("ad").onclick = () => { state.swaps++; state.bonus = false; state.msg = "多了一次换牌。"; render(); };
+  }
+  function winTile() {
+    app.innerHTML = `<div class="top"><h2>六个摊都过了</h2></div><div class="row"><button id="again">再来一局</button><button class="ghost" id="back">返回</button></div>`;
+    document.getElementById("again").onclick = startTile;
+    document.getElementById("back").onclick = showMenu;
+  }
+  deal();
+}
+
+function startRun() {
+  app.innerHTML = `<div class="top"><button class="ghost" id="back">返回</button><h2>巷口</h2><span id="hud"></span></div><canvas id="cv" width="360" height="520"></canvas><div class="row"><button id="jump">跳</button><button id="slide">滑</button></div><p class="lead" style="text-align:center">左右滑换道，上滑或点屏幕跳跃，下滑翻滚。</p>`;
+  document.getElementById("back").onclick = () => { running = false; showMenu(); };
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const lanes = [70, 180, 290];
+  let lane = 1, yOff = 0, sliding = 0, dist = 0, best = Number(localStorage.getItem(BEST_KEY) || 0);
+  let objs = [], spawn = 0, over = false, continued = false, running = true;
+  let jump = 0;
+  function reset(keep) {
+    if (!keep) dist = 0;
+    lane = 1; yOff = 0; sliding = 0; objs = []; spawn = 0; over = false; jump = 0;
+  }
+  function loop() {
+    if (!running) return;
+    if (!over) {
+      dist += 2;
+      spawn--;
+      if (spawn <= 0) {
+        const kind = Math.random() < 0.45 ? "bell" : (Math.random() < 0.5 ? "box" : "pole");
+        objs.push({lane: Math.floor(Math.random()*3), y:-40, kind});
+        spawn = 28 + Math.random()*20;
+      }
+      objs.forEach(o => o.y += 6);
+      if (jump > 0) jump--;
+      if (sliding > 0) sliding--;
+      const px = lanes[lane], py = 420 - (jump > 0 ? 70 : 0);
+      objs = objs.filter(o => {
+        if (o.y > 560) return false;
+        const hit = o.lane === lane && Math.abs(o.y - py) < 28;
+        if (!hit) return true;
+        if (o.kind === "bell") { dist += 15; return false; }
+        if (o.kind === "box" && jump > 0) return false;
+        if (o.kind === "pole" && sliding > 0) return false;
+        over = true;
+        best = Math.max(best, Math.floor(dist/10));
+        localStorage.setItem(BEST_KEY, String(best));
+        return true;
+      });
+    }
+    ctx.clearRect(0,0,360,520);
+    ctx.fillStyle = "#1f8a70";
+    lanes.forEach(x => { ctx.fillRect(x-28, 0, 56, 520); });
+    objs.forEach(o => {
+      ctx.fillStyle = o.kind === "bell" ? "#e8a317" : "#f6f1e7";
+      ctx.fillRect(lanes[o.lane]-16, o.y, 32, o.kind === "pole" ? 18 : 32);
+    });
+    ctx.fillStyle = "#f6f1e7";
+    ctx.fillRect(lanes[lane]-18, 400 - (jump>0?70:0) + (sliding>0?20:0), 36, sliding>0?20:48);
+    document.getElementById("hud").textContent = Math.floor(dist/10) + " 米";
+    if (over) {
+      ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(0,180,360,160);
+      ctx.fillStyle = "#fff"; ctx.font = "24px sans-serif"; ctx.fillText("撞上了", 130, 240);
+      ctx.font = "16px sans-serif"; ctx.fillText("最高 " + best + " 米", 130, 270);
+    }
+    requestAnimationFrame(loop);
+  }
+  function setLane(d) { if (!over) lane = Math.max(0, Math.min(2, lane + d)); }
+  document.getElementById("jump").onclick = () => { if (over) return; jump = 18; };
+  document.getElementById("slide").onclick = () => { if (over) return; sliding = 16; };
+  let sx=0, sy=0;
+  cv.addEventListener("pointerdown", e => { sx=e.clientX; sy=e.clientY; if (over && !continued) { continued = true; over = false; } else if (!over) jump = 18; });
+  cv.addEventListener("pointerup", e => {
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 24) setLane(dx > 0 ? 1 : -1);
+    else if (dy > 30) sliding = 16;
+    else if (dy < -30) jump = 18;
+  });
+  requestAnimationFrame(loop);
+}
+
+function makeLevels() {
+  const levels = [];
+  for (let n = 0; n < 12; n++) {
+    const goal = Array(16).fill(0);
+    for (let k = 0; k < 3; k++) goal[(n * 3 + k * 5) % 16] = 1;
+    const start = goal.slice();
+    const count = 1 + (n % 4);
+    for (let f = 0; f < count; f++) toggle(start, (n * 2 + f * 3) % 16);
+    levels.push({ steps: count, start, goal });
+  }
+  return levels;
+}
+const LEVELS = makeLevels();
+function toggle(arr, i) {
+  const mates = [i, i-4, i+4];
+  if (i % 4) mates.push(i-1);
+  if (i % 4 !== 3) mates.push(i+1);
+  mates.forEach(k => { if (k>=0 && k<16) arr[k] = arr[k] ? 0 : 1; });
+}
+function same(a,b) { return a.every((v,i) => v === b[i]); }
+
+function startLamp() {
+  let level = Number(sessionStorage.getItem("lamp-level") || 0);
+  if (level >= 12) level = 0;
+  playLevel(level);
+}
+function playLevel(level) {
+  const spec = LEVELS[level];
+  let board = spec.start.slice();
+  let left = spec.steps;
+  const hist = [];
+  function render(msg) {
+    app.innerHTML = `<div class="top"><button class="ghost" id="back">返回</button><h2>拼灯 ${level+1}/12</h2></div>
+      <div class="panel">还剩 ${left} 步。点一格，会连同上下左右一起变。<div>${msg||""}</div></div>
+      <div class="grid" id="grid"></div>
+      <div class="row"><button id="undo">撤回</button><button id="retry">重开本关</button><button id="hint">提示</button></div>`;
+    const g = document.getElementById("grid");
+    board.forEach((v,i) => {
+      const b = document.createElement("button");
+      b.className = "lamp" + (v ? " on" : "");
+      b.textContent = v ? "亮" : "";
+      b.onclick = () => {
+        if (left <= 0) return;
+        hist.push(board.slice());
+        toggle(board, i); left--;
+        if (same(board, spec.goal)) {
+          sessionStorage.setItem("lamp-level", String(level+1));
+          if (level === 11) {
+            app.innerHTML = `<div class="top"><h2>十二关都过了</h2></div><div class="row"><button id="again">从头再来</button><button class="ghost" id="back">返回</button></div>`;
+            document.getElementById("again").onclick = () => { sessionStorage.setItem("lamp-level","0"); playLevel(0); };
+            document.getElementById("back").onclick = showMenu;
+          } else playLevel(level+1);
+          return;
+        }
+        render(left ? "" : "步数用完了");
+      };
+      g.appendChild(b);
+    });
+    document.getElementById("back").onclick = showMenu;
+    document.getElementById("undo").onclick = () => { if (!hist.length) return; board = hist.pop(); left++; render(); };
+    document.getElementById("retry").onclick = () => playLevel(level);
+    document.getElementById("hint").onclick = () => { left += 3; render("加了 3 步"); };
+  }
+  render();
+}
+
+showMenu();
+</script>
+</body>
+</html>
