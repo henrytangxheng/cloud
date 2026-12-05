@@ -75,6 +75,7 @@
 </head>
 <body>
 <div id="app"></div>
+<script src="more.js"></script>
 <script>
 const app = document.querySelector("#app");
 let audioCtx;
@@ -98,6 +99,7 @@ const snd = {
   bad: () => tone(180, 0.18, "square"),
   swap: () => tone(420, 0.1),
 };
+window.snd = snd;
 const SUITS = ["灯","鱼","伞","茶"];
 const BEST_KEY = "xiangko-best";
 const MARK = { 灯:"灯", 鱼:"鱼", 伞:"伞", 茶:"茶" };
@@ -107,7 +109,9 @@ const HELP = {
   run: ["角色会自己往前跑。左右滑切换三条车道。", "上滑，或点画面、点「跳」，越过木箱。下滑或点「滑」，从晾衣杆下面钻过去。", "捡到风铃加米数。撞上木箱或晾衣杆这一局就结束。", "本机记下最高米数。结束画面再点一下可以继续这一局一次。"],
   lamp: ["点一盏灯，它和上下左右相邻的灯会一起亮灭。", "顶部写着还剩几步。步数用完前点成目标就过关，一共十二关。", "点错了用「撤回」。这一关想重来就点「重开本关」。", "步数不够时点「提示」，会加三步。"],
   pin: ["拖动或左右滑移动底板。", "珠子碰到砖就打掉一块。", "珠子落到底板下面这一局结束。", "砖都打掉就过关。"],
-  mem: ["点一张牌翻开，再点第二张。", "两张图案一样就留在桌面上。", "不一样会盖回去。", "四对都找到就过关。"]
+  mem: ["点一张牌翻开，再点第二张。", "两张图案一样就留在桌面上。", "不一样会盖回去。", "四对都找到就过关。"],
+  table: ["万、筒、条各有一到九，每种四张。", "点一张打出去，再从牌墙摸一张。", "凑成四组刻子或顺子，再加一对，就可以点胡。", "没有对手，打到胡牌或牌墙空。这一局不限时间。"],
+  gear: ["点一颗齿，它和上下左右各转一格。", "金色标记转到朝上，这一关就过。", "一共八关，后面的格子更大，步数不限。", "可以慢慢试，不受短局时间限制。"]
 };
 
 function showMenu() {
@@ -120,12 +124,19 @@ function showMenu() {
       <button class="game-card" id="go-lamp"><strong>拼灯</strong><span>怎么玩：点一格会连同上下左右翻转，在步数内点亮这一关。</span></button>
       <button class="game-card" id="go-pin"><strong>弹珠</strong><span>弹球。怎么玩：拖底板接住珠子，打掉上面的砖。</span></button>
       <button class="game-card" id="go-mem"><strong>翻牌</strong><span>记忆。怎么玩：翻开两张一样的牌就算一对。</span></button>
+    </div>
+    <p class="lead">上面是短局，这一类不再增加。</p>
+    <div class="menu">
+      <button class="game-card" id="go-table"><strong>牌桌</strong><span>单机长局。万筒条摸打，四组一对可以胡。</span></button>
+      <button class="game-card" id="go-gear"><strong>转齿</strong><span>解谜长局。点齿轮带动旁边一起转，转到朝上。</span></button>
     </div>`;
   document.getElementById("go-tile").onclick = () => showHelp("夜摊", HELP.tile, startTile);
   document.getElementById("go-run").onclick = () => showHelp("巷口", HELP.run, startRun);
   document.getElementById("go-lamp").onclick = () => showHelp("拼灯", HELP.lamp, startLamp);
   document.getElementById("go-pin").onclick = () => showHelp("弹珠", HELP.pin, startPin);
   document.getElementById("go-mem").onclick = () => showHelp("翻牌", HELP.mem, startMem);
+  document.getElementById("go-table").onclick = () => showHelp("牌桌", HELP.table, startTable);
+  document.getElementById("go-gear").onclick = () => showHelp("转齿", HELP.gear, startGear);
 }
 
 function showHelp(title, lines, start) {
@@ -507,6 +518,8 @@ else if (play === "run") startRun();
 else if (play === "lamp") startLamp();
 else if (play === "pin") startPin();
 else if (play === "mem") startMem();
+else if (play === "table") startTable();
+else if (play === "gear") startGear();
 else showMenu();
 </script>
 </body>
