@@ -51,19 +51,16 @@
     color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center;
     border:3px solid #e4d8c4; box-shadow:0 8px 0 rgba(0,0,0,.18); font-weight:800;
   }
-  .card .mark { font-size:28px; line-height:1; }
+  .card img { width:52px; height:52px; object-fit:contain; }
   .card small { font-weight:700; color:var(--teal); font-size:14px; }
   .card.on { border-color:var(--teal); transform:translateY(-10px); }
   .card.fish { color:#c4552a; }
   .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:8px 18px 4px; }
   .lamp {
-    aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 40% 35%, #35555a, #1a3336);
-    border:3px solid #2c4a4e; font-size:15px; color:#9bb; box-shadow:inset 0 -8px 12px rgba(0,0,0,.35);
+    aspect-ratio:1; border-radius:50%; border:0; box-shadow:none;
+    background:#143238 url("art/lamp-off.png") center/78% no-repeat; color:transparent;
   }
-  .lamp.on {
-    background:radial-gradient(circle at 40% 35%, #ffe7a3, #e8a317 62%, #b86a09);
-    color:#4a2d04; border-color:#fff1c9; box-shadow:0 0 18px rgba(232,163,23,.75);
-  }
+  .lamp.on { background-image:url("art/lamp-on.png"); background-color:#3a2a10; }
   canvas {
     width:min(398px, calc(100vw - 24px)); height:auto; margin:8px auto; display:block;
     border-radius:20px; touch-action:none;
@@ -166,9 +163,8 @@ function startTile() {
     state.hand.forEach((c,i) => {
       const el = document.createElement("div");
       el.className = "card" + (c.s === "鱼" ? " fish" : "") + (state.sel.has(i) ? " on" : "");
-      el.innerHTML = c.wild
-        ? `<div class="mark">笼</div><small>万能</small>`
-        : `<div class="mark">${MARK[c.s]}</div><small>${c.s} ${c.n}</small>`;
+      const file = c.wild ? "suit-lantern" : {灯:"suit-lantern",鱼:"suit-fish",伞:"suit-umbrella",茶:"suit-tea"}[c.s];
+      el.innerHTML = `<img src="art/${file}.png" alt="${c.wild ? "万能" : c.s}"><small>${c.wild ? "万能" : c.s + " " + c.n}</small>`;
       el.onclick = () => { state.sel.has(i) ? state.sel.delete(i) : state.sel.add(i); render(); };
       box.appendChild(el);
     });
@@ -349,7 +345,8 @@ function playLevel(level) {
     board.forEach((v,i) => {
       const b = document.createElement("button");
       b.className = "lamp" + (v ? " on" : "");
-      b.textContent = v ? "亮" : "灭";
+      b.textContent = "";
+      b.setAttribute("aria-label", v ? "亮" : "灭");
       b.onclick = () => {
         if (left <= 0) return;
         hist.push(board.slice());
