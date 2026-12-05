@@ -141,6 +141,79 @@
   .gear.drop { animation:fade-in .25s ease; }
   @keyframes fade-in { from { opacity:0; } to { opacity:1; } }
   .gear-svg { width:100%; height:100%; display:block; overflow:visible; }
+  #app.scene-ghost, #app.scene-gear {
+    width:100vw; height:100vh; min-height:100vh; max-width:none; overflow:hidden;
+  }
+  .play-wide, .mj-screen { height:100%; display:flex; flex-direction:column; min-height:0; }
+  .turn-hint { display:none; }
+  @media (orientation: portrait) {
+    .turn-hint {
+      display:block; text-align:center; font-weight:800; letter-spacing:1px;
+      background:#3a1848; color:#f6e7c1; padding:6px 8px;
+    }
+  }
+  .slim-bar {
+    display:flex; align-items:center; gap:8px; padding:6px 10px; flex:0 0 auto;
+    color:#f6e7c1; font-weight:700;
+  }
+  .slim-bar .spacer { flex:1; }
+  .slim-bar button { min-height:36px; min-width:48px; font-size:16px; padding:0 12px; box-shadow:none; }
+  .slim-bar #hu, .slim-bar #next, .slim-bar #again { box-shadow:0 3px 0 #a56d08; }
+  .mj-wood {
+    flex:1; min-height:0; margin:0 8px 8px; padding:8px; border-radius:18px;
+    background:linear-gradient(145deg,#a56b3c,#4a2c16 42%,#e0b06a 72%,#3a2210);
+    box-shadow:inset 0 0 0 2px #f0d7a2, 0 10px 24px rgba(0,0,0,.35);
+  }
+  .mj-felt-table {
+    height:100%; min-height:0; border-radius:12px; position:relative;
+    display:grid; grid-template-columns:86px minmax(0,1fr) 86px; grid-template-rows:72px minmax(0,1fr) 108px;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(255,220,140,.12), transparent 42%),
+      radial-gradient(circle at 50% 40%, #21745a, #0c332c 72%);
+    box-shadow:inset 0 0 36px rgba(0,0,0,.38);
+  }
+  .seat-top { grid-column:1 / -1; grid-row:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:4px 8px; }
+  .seat-left { grid-column:1; grid-row:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+  .seat-right { grid-column:3; grid-row:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+  .seat-self { grid-column:1 / -1; grid-row:3; display:flex; align-items:flex-end; gap:6px; padding:0 8px 6px; min-width:0; }
+  .who { display:flex; flex-direction:column; align-items:center; color:#f6e7c1; font-size:13px; font-weight:800; line-height:1; }
+  .who b { margin-top:1px; }
+  .portrait { width:42px; height:46px; display:block; }
+  .seat-top .backs, .seat-self .hand-scroll { min-width:0; }
+  .backs { display:flex; gap:2px; }
+  .seat-left .backs, .seat-right .backs { flex-direction:column; gap:1px; }
+  .back { width:20px; height:28px; display:block; }
+  .seat-left .back, .seat-right .back { width:34px; height:22px; }
+  .center-rivers {
+    grid-column:2; grid-row:2; min-width:0; min-height:0;
+    display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr auto;
+    align-items:center; justify-items:center; padding:4px;
+  }
+  .disc { display:flex; gap:3px; align-items:center; justify-content:center; min-height:28px; }
+  .disc-top { grid-column:1 / -1; }
+  .disc-self { grid-column:1 / -1; }
+  .mini-tile { width:26px; height:36px; flex:0 0 auto; }
+  .mini-tile .mj-face { width:100%; height:100%; }
+  .mj-screen .tile { width:40px; height:56px; min-width:40px; }
+  .mj-screen .hand-scroll { flex:1; padding-bottom:2px; }
+  .mj-result {
+    height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    color:#f6e7c1; text-align:center; padding:12px;
+  }
+  .mj-result h2 { margin:0; font-size:28px; }
+  .gear-stage { flex:1; min-height:0; display:grid; place-items:center; padding:0 8px 8px; }
+  .mesh {
+    width:min(96vw, calc(100vh - 58px)); aspect-ratio:1; gap:0; padding:0;
+    background:transparent; border:0; box-shadow:none;
+  }
+  .mesh .gear {
+    width:156%; height:156%; margin:0; padding:0;
+    justify-self:center; align-self:center;
+    background:transparent; box-shadow:none; border-radius:0;
+  }
+  .mesh .gear:disabled { pointer-events:none; }
+  .mesh .gear-spin { width:100%; height:100%; }
+  .play-wide .gear-spin { transition:transform .32s cubic-bezier(.2,.8,.2,1); }
 </style>
 </head>
 <body>
@@ -180,8 +253,8 @@ const HELP = {
   lamp: ["点一盏灯，它和上下左右相邻的灯会一起亮灭。", "顶部写着还剩几步。步数用完前点成目标就过关，一共十二关。", "点错了用「撤回」。这一关想重来就点「重开本关」。", "步数不够时点「提示」，会加三步。"],
   pin: ["拖动或左右滑移动底板。", "珠子碰到砖就打掉一块。", "珠子落到底板下面这一局结束。", "砖都打掉就过关。"],
   mem: ["点一张牌翻开，再点第二张。", "两张图案一样就留在桌面上。", "不一样会盖回去。", "四对都找到就过关。"],
-  table: ["万、筒、条各从一到九，每种四张。只有自己一个人打。", "手牌排成一行，可以左右滑动。点一张打到下面「打出」，再摸一张。", "四组刻子或顺子，再加一对，就可以点胡。", "一坐四副。平胡 1 分，碰碰胡 2 分，清一色 4 分。胡了换一副新牌墙，分数累加。可以随时返回。"],
-  gear: ["点一颗齿轮，它和上下左右各转四分之一圈。", "红色齿转到朝上，这一关就过。朝上的齿轮会变成金色。", "先打八关。前四关三乘三，接着两关四乘四，最后两关五乘五。步数不限。", "八关过后进入消齿，盘面上也可以直接点「消齿」。同向的齿横竖连成三个就消去，一共五波。"]
+  table: ["请把手机横过来。桌面是一张四人牌桌，自家在下，上家在左，对家在上，下家在右。", "只有自家的牌面朝上。点一张打到自家面前，再摸一张。另外三家只在桌上，不用替他们出牌。", "四组刻子或顺子，再加一对，就可以点胡。", "一坐四副。平胡 1 分，碰碰胡 2 分，清一色 4 分。胡了换一副新牌墙。可以随时返回。"],
+  gear: ["点一颗齿轮，它顺转一格，咬住的上下左右则反着转。", "红齿和箭头转到朝上，这一关就过，整颗变成金色。", "先打八关。前四关三乘三，接着两关四乘四，最后两关五乘五。步数不限。", "八关过后进入消齿，也可以直接点「消齿」。同向横竖连成三个就消去。"]
 };
 
 function showMenu() {

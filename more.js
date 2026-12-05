@@ -152,6 +152,30 @@ function newWall() {
   }
   return wall;
 }
+function personMark(name, robe, hair) {
+  return `<div class="who"><svg class="portrait" viewBox="0 0 72 78" aria-hidden="true">
+    <path d="M16 76 L20 48 Q36 38 52 48 L56 76 Z" fill="${robe}"/>
+    <circle cx="36" cy="28" r="13" fill="#f3d2b4"/>
+    <path d="M21 26 Q24 10 36 11 Q50 10 51 27 Q44 16 36 17 Q27 16 21 26 Z" fill="${hair}"/>
+    <circle cx="31" cy="28" r="1.4" fill="#24180f"/>
+    <circle cx="41" cy="28" r="1.4" fill="#24180f"/>
+    <path d="M32 34 Q36 36 40 34" fill="none" stroke="#a45a48" stroke-width="1.2"/>
+  </svg><b>${name}</b></div>`;
+}
+function tileBackSvg() {
+  return `<svg class="back" viewBox="0 0 40 56" aria-hidden="true">
+    <rect x="1" y="1" width="38" height="54" rx="4" fill="#143832" stroke="#e2c27a" stroke-width="2"/>
+    <rect x="5" y="6" width="30" height="44" rx="2" fill="#0d2a26" stroke="#8d6a32" stroke-width="1"/>
+    <circle cx="20" cy="28" r="7" fill="none" stroke="#e2c27a" stroke-width="1.3"/>
+    <path d="M20 22 L24 28 L20 34 L16 28 Z" fill="#c4552a"/>
+  </svg>`;
+}
+function backs(n) {
+  return `<div class="backs">${Array.from({ length: n }, () => tileBackSvg()).join("")}</div>`;
+}
+function miniTiles(ids, landLast) {
+  return ids.map((id, idx) => `<div class="mini-tile${landLast && idx === ids.length - 1 ? " land" : ""}">${tileSvg(id)}</div>`).join("");
+}
 function startTable() {
   const root = document.querySelector("#app");
   root.classList.add("scene-ghost");
@@ -162,6 +186,7 @@ function startTable() {
   let hand = [];
   let drawn = null;
   let river = [];
+  let npc = { shang: [], dui: [], xia: [] };
   let busy = false;
   let fresh = false;
   let follow = false;
@@ -171,6 +196,12 @@ function startTable() {
     hand = wall.splice(0, 13).sort((a, b) => a - b);
     drawn = wall.pop();
     river = [];
+    const n = handNo;
+    npc = {
+      shang: [n % 9, 9 + (n * 2) % 9, 18 + (n * 3) % 9],
+      dui: [(n + 3) % 9, 9 + (n + 1) % 9, 18 + (n + 4) % 9],
+      xia: [(n + 6) % 9, 9 + (n + 5) % 9, 18 + (n + 2) % 9]
+    };
     busy = false;
     fresh = true;
     follow = false;
@@ -179,14 +210,31 @@ function startTable() {
   function render() {
     const full = drawn == null ? hand.slice() : hand.concat([drawn]);
     const huOk = drawn != null && canHu(full);
-    root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>牌桌</h2><span>第 ${handNo}/4 副</span></div>
-      <div class="panel">累计 ${score} 分。手牌左右滑，点一张打出后再摸。<br>${huOk ? "四组加一对已经凑齐，可以胡。" : "平胡 1 分，碰碰胡 2 分，清一色 4 分。牌墙 " + wall.length + "。"}</div>
-      <div class="felt">
-        <div class="hand-scroll" id="hand-scroll"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
-        <div class="river-label">打出</div>
-        <div class="river" id="river"></div>
+    root.innerHTML = `<div class="mj-screen">
+      <div class="turn-hint">请把手机横过来</div>
+      <div class="slim-bar">
+        <button class="ghost" id="back" type="button">返回</button>
+        <span>第 ${handNo}/4 副</span>
+        <span>累计 ${score} 分</span>
+        <span>牌墙 ${wall.length}</span>
+        <span class="spacer"></span>
+        <button id="hu" type="button" ${huOk ? "" : "disabled"}>胡</button>
       </div>
-      <div class="row"><button id="hu" type="button" ${huOk ? "" : "disabled"}>胡</button></div>`;
+      <div class="mj-wood"><div class="mj-felt-table">
+        <div class="seat-top">${personMark("对家", "#3a2a68", "#1a120e")}${backs(10)}</div>
+        <div class="seat-left">${personMark("上家", "#1f6f62", "#24160e")}${backs(6)}</div>
+        <div class="center-rivers">
+          <div class="disc disc-top">${miniTiles(npc.dui)}</div>
+          <div class="disc disc-left">${miniTiles(npc.shang)}</div>
+          <div class="disc disc-right">${miniTiles(npc.xia)}</div>
+          <div class="disc disc-self" id="river"></div>
+        </div>
+        <div class="seat-right">${personMark("下家", "#8a6230", "#2a1c10")}${backs(6)}</div>
+        <div class="seat-self">${personMark("自家", "#8d3a2a", "#1a120c")}
+          <div class="hand-scroll" id="hand-scroll"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
+        </div>
+      </div></div>
+    </div>`;
     document.getElementById("back").onclick = () => { location.href = location.pathname; };
     const handBox = document.getElementById("hand");
     hand.forEach((t, i) => handBox.appendChild(makeTileButton(t, () => discard("hand", i))));
@@ -194,14 +242,7 @@ function startTable() {
       document.getElementById("draw").appendChild(makeTileButton(drawn, () => discard("draw"), fresh ? "fresh" : ""));
     }
     fresh = false;
-    const riverBox = document.getElementById("river");
-    river.forEach((t, idx) => {
-      const el = document.createElement("div");
-      el.className = "river-tile" + (idx === river.length - 1 ? " land" : "");
-      el.setAttribute("aria-label", tileName(t));
-      el.innerHTML = tileSvg(t);
-      riverBox.appendChild(el);
-    });
+    document.getElementById("river").innerHTML = miniTiles(river, true);
     const sc = document.getElementById("hand-scroll");
     if (follow && sc) sc.scrollLeft = sc.scrollWidth;
     const hu = document.getElementById("hu");
@@ -247,10 +288,15 @@ function startTable() {
       : "这副没胡成，本副 0 分。";
     const tail = done ? `四副打完，这一坐累计 ${score} 分。` : `累计 ${score} 分。`;
     const tiles = won ? hand.concat([drawn]).slice().sort((a, b) => a - b) : [];
-    root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>${won ? award.label : "没胡成"}</h2><span>第 ${handNo}/4 副</span></div>
-      <div class="panel">${detail}<br>${tail}</div>
-      ${tiles.length ? `<div class="felt"><div class="hand-scroll">${tiles.map(t => `<div class="tile">${tileSvg(t)}</div>`).join("")}</div></div>` : ""}
-      <div class="row">${done ? `<button id="again" type="button">再坐一回</button>` : `<button id="next" type="button">下一副</button>`}<button class="ghost" id="leave" type="button">返回</button></div>`;
+    root.innerHTML = `<div class="mj-screen">
+      <div class="turn-hint">请把手机横过来</div>
+      <div class="slim-bar"><button class="ghost" id="back" type="button">返回</button><span>第 ${handNo}/4 副</span><span>累计 ${score} 分</span><span class="spacer"></span></div>
+      <div class="mj-wood"><div class="mj-felt-table"><div class="mj-result">
+        <h2>${won ? award.label : "没胡成"}</h2>
+        <div>${detail}${tail}</div>
+        ${tiles.length ? `<div class="hand-scroll">${tiles.map(t => `<div class="tile">${tileSvg(t)}</div>`).join("")}</div>` : ""}
+        <div class="slim-bar">${done ? `<button id="again" type="button">再坐一回</button>` : `<button id="next" type="button">下一副</button>`}<button class="ghost" id="leave" type="button">返回</button></div>
+      </div></div></div></div>`;
     const leave = () => { location.href = location.pathname; };
     document.getElementById("back").onclick = leave;
     document.getElementById("leave").onclick = leave;
@@ -258,18 +304,24 @@ function startTable() {
     else document.getElementById("next").onclick = () => { handNo++; deal(); };
   }
 }
-function gearSvg() {
+function gearSvg(phase) {
+  const shift = phase ? 15 : 0;
   const teeth = [];
-  for (let i = 0; i < 8; i++) {
-    const fill = i === 0 ? "#ff4b3a" : "currentColor";
-    teeth.push(`<rect x="40" y="2" width="20" height="30" rx="3" fill="${fill}" stroke="#24180f" stroke-width="1.6" transform="rotate(${i * 45} 50 50)"/>`);
+  for (let i = 0; i < 12; i++) {
+    const mark = !phase && i === 0;
+    teeth.push(`<rect x="43.5" y="-2" width="13" height="26" rx="2" fill="${mark ? "#e10600" : "currentColor"}" stroke="#3a2410" stroke-width="1" transform="rotate(${i * 30 + shift} 50 50)"/>`);
   }
-  return `<svg class="gear-svg" viewBox="-10 -10 120 120" aria-hidden="true">
+  const red = phase
+    ? `<rect x="43.5" y="-2" width="13" height="26" rx="2" fill="#e10600" stroke="#3a2410" stroke-width="1"/>`
+    : "";
+  return `<svg class="gear-svg" viewBox="-6 -6 112 112" aria-hidden="true">
     ${teeth.join("")}
-    <circle cx="50" cy="50" r="28" fill="currentColor" stroke="#24180f" stroke-width="2"/>
-    <circle cx="50" cy="50" r="16" fill="none" stroke="#24180f" stroke-width="2" opacity="0.4"/>
-    <circle cx="50" cy="50" r="8" fill="#16110c"/>
-    <polygon points="50,24 42,40 58,40" fill="#7a1020" stroke="#fff4e0" stroke-width="1"/>
+    <circle cx="50" cy="50" r="32" fill="currentColor" stroke="#3a2410" stroke-width="2"/>
+    <circle cx="38" cy="36" r="14" fill="#f4dd9a" opacity="0.35"/>
+    <circle cx="50" cy="50" r="22" fill="none" stroke="#5c3a14" stroke-width="3"/>
+    <circle cx="50" cy="50" r="9" fill="#1a120c" stroke="#f0e2c0" stroke-width="1.6"/>
+    ${red}
+    <polygon points="50,14 40,33 60,33" fill="#e10600" stroke="#fff4dc" stroke-width="1.2"/>
   </svg>`;
 }
 function affected(len, size, i) {
@@ -280,8 +332,11 @@ function affected(len, size, i) {
   if (i % size !== size - 1) mates.push(i + 1);
   return mates;
 }
+function meshDirs(len, size, i) {
+  return affected(len, size, i).map(k => [k, k === i ? 1 : -1]);
+}
 function spin(turns, size, i) {
-  affected(turns.length, size, i).forEach(k => { turns[k] = (turns[k] + 1) % 4; });
+  meshDirs(turns.length, size, i).forEach(([k, dir]) => { turns[k] = (turns[k] + dir + 4) % 4; });
 }
 function runCells(board, size) {
   const mark = new Set();
@@ -353,11 +408,11 @@ function cloneBoard(board) {
   return board.map(g => (g ? { face: g.face, ang: g.ang } : null));
 }
 function rotateGears(board, size, i) {
-  affected(board.length, size, i).forEach(k => {
+  meshDirs(board.length, size, i).forEach(([k, dir]) => {
     const g = board[k];
     if (!g) return;
-    g.face = (g.face + 1) % 4;
-    g.ang += 1;
+    g.face = (g.face + dir + 4) % 4;
+    g.ang += dir;
   });
 }
 function tapWouldClear(board, size, i) {
@@ -399,13 +454,13 @@ function startClear() {
     let lock = false;
     render();
     function render(drop) {
-      root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>消齿</h2><span>第 ${wave}/5 波</span></div>
-        <div class="panel">点一颗，它和上下左右一起转。横竖三个以上同向就消去，剩下的往下掉，上面用待补的新齿填上。本波消去 ${waveScore}，累计 ${total + waveScore}，待补 ${reserve}。不限时间。</div>
-        <div class="gear-plate"><div class="grid" id="grid"></div></div>`;
+      root.innerHTML = `<div class="play-wide">
+        <div class="turn-hint">请把手机横过来</div>
+        <div class="slim-bar"><button class="ghost" id="back" type="button">返回</button><b>消齿</b><span>第 ${wave}/5 波</span><span>消去 ${waveScore}</span><span>累计 ${total + waveScore}</span><span>待补 ${reserve}</span></div>
+        <div class="gear-stage"><div class="grid mesh" id="grid"></div></div></div>`;
       document.getElementById("back").onclick = () => { location.href = location.pathname; };
       const g = document.getElementById("grid");
-      g.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
-      g.style.gap = size >= 6 ? "4px" : "6px";
+    g.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
       board.forEach((cell, i) => {
         const b = document.createElement("button");
         b.type = "button";
@@ -416,7 +471,7 @@ function startClear() {
         } else {
           b.className = "gear" + (cell.face === 0 ? " solved" : "") + (drop ? " drop" : "");
           b.setAttribute("aria-label", cell.face === 0 ? "红齿朝上" : "红齿未朝上");
-          b.innerHTML = `<span class="gear-spin">${gearSvg()}</span>`;
+          b.innerHTML = `<span class="gear-spin">${gearSvg((Math.floor(i / size) + (i % size)) % 2)}</span>`;
           b.querySelector(".gear-spin").style.transform = `rotate(${cell.ang * 90}deg)`;
           b.onclick = () => onTap(i);
         }
@@ -458,9 +513,9 @@ function startClear() {
       total += waveScore;
       const last = wave >= 5;
       const why = cleared ? "这一波清盘了。" : "没有能连成三个的转法了。";
-      root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>第 ${wave}/5 波</h2></div>
-        <div class="panel">${why}<br>本波消去 ${waveScore}。累计 ${total}。</div>
-        <div class="row">${last ? `<button id="again" type="button">再消五波</button>` : `<button id="next" type="button">下一波</button>`}<button class="ghost" id="leave" type="button">返回</button></div>`;
+      root.innerHTML = `<div class="play-wide"><div class="slim-bar"><button class="ghost" id="back" type="button">返回</button><b>第 ${wave}/5 波</b></div>
+        <div class="gear-stage"><div class="mj-result"><h2>${why}</h2><div>本波消去 ${waveScore}。累计 ${total}。</div>
+        <div class="slim-bar">${last ? `<button id="again" type="button">再消五波</button>` : `<button id="next" type="button">下一波</button>`}<button class="ghost" id="leave" type="button">返回</button></div></div></div></div>`;
       const leave = () => { location.href = location.pathname; };
       document.getElementById("back").onclick = leave;
       document.getElementById("leave").onclick = leave;
@@ -489,10 +544,10 @@ function startGear() {
     const turns = spec.turns.slice();
     const display = turns.slice();
     let lock = false;
-    root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>转齿 ${n + 1}/8</h2></div>
-      <div class="panel">点一颗齿轮，它和上下左右各转四分之一圈。红齿朝上即过关，这时整颗变成金色。格子 ${size}×${size}，步数不限。</div>
-      <div class="gear-plate"><div class="grid" id="grid"></div></div>
-      <div class="row"><button class="ghost" id="to-clear" type="button">消齿</button></div>`;
+    root.innerHTML = `<div class="play-wide">
+      <div class="turn-hint">请把手机横过来</div>
+      <div class="slim-bar"><button class="ghost" id="back" type="button">返回</button><b>转齿 ${n + 1}/8</b><span>红齿朝上</span><span class="spacer"></span><button class="ghost" id="to-clear" type="button">消齿</button></div>
+      <div class="gear-stage"><div class="grid mesh" id="grid"></div></div></div>`;
     document.getElementById("back").onclick = () => { location.href = location.pathname; };
     document.getElementById("to-clear").onclick = () => startClear();
     const g = document.getElementById("grid");
@@ -503,7 +558,7 @@ function startGear() {
       b.type = "button";
       b.className = "gear" + (t === 0 ? " solved" : "");
       b.setAttribute("aria-label", t === 0 ? "红齿朝上" : "红齿未朝上");
-      b.innerHTML = `<span class="gear-spin">${gearSvg()}</span>`;
+      b.innerHTML = `<span class="gear-spin">${gearSvg((Math.floor(i / size) + (i % size)) % 2)}</span>`;
       b.querySelector(".gear-spin").style.transform = `rotate(${display[i] * 90}deg)`;
       b.onclick = () => onTurn(i);
       g.appendChild(b);
@@ -519,9 +574,9 @@ function startGear() {
     function onTurn(i) {
       if (lock) return;
       if (window.snd) window.snd.tap();
-      affected(turns.length, size, i).forEach(k => {
-        turns[k] = (turns[k] + 1) % 4;
-        display[k] += 1;
+      meshDirs(turns.length, size, i).forEach(([k, dir]) => {
+        turns[k] = (turns[k] + dir + 4) % 4;
+        display[k] += dir;
       });
       paint();
       if (turns.every(v => v === 0)) {
@@ -529,7 +584,7 @@ function startGear() {
         if (window.snd) window.snd.ok();
         setTimeout(() => {
           if (n === 7) {
-            root.innerHTML = `<div class="top"><h2>八关都过了</h2></div><div class="panel">红齿都朝上了。下一章是消齿。</div>`;
+            root.innerHTML = `<div class="play-wide"><div class="slim-bar"><b>八关都过了</b><span>红齿朝上</span></div><div class="gear-stage"><div class="mj-result"><h2>进入消齿</h2></div></div></div>`;
             setTimeout(() => startClear(), 700);
           } else play(n + 1);
         }, 320);
