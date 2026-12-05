@@ -36,6 +36,38 @@ function canHu(hand) {
   }
   return false;
 }
+function onlyPungs(c, left) {
+  if (left === 0) return true;
+  let i = 0;
+  while (i < 27 && c[i] === 0) i++;
+  if (i === 27) return false;
+  if (c[i] < 3) return false;
+  c[i] -= 3;
+  const ok = onlyPungs(c, left - 3);
+  c[i] += 3;
+  return ok;
+}
+function isAllPungs(hand) {
+  const c = counts(hand);
+  for (let i = 0; i < 27; i++) {
+    if (c[i] < 2) continue;
+    c[i] -= 2;
+    if (onlyPungs(c, 12)) { c[i] += 2; return true; }
+    c[i] += 2;
+  }
+  return false;
+}
+function isOneSuit(hand) {
+  const suit = Math.floor(hand[0] / 9);
+  return hand.every(t => Math.floor(t / 9) === suit);
+}
+function huAward(hand) {
+  const parts = [];
+  if (isAllPungs(hand)) parts.push({ name: "碰碰胡", pts: 2 });
+  else parts.push({ name: "平胡", pts: 1 });
+  if (isOneSuit(hand)) parts.push({ name: "清一色", pts: 4 });
+  return { parts, pts: parts.reduce((sum, p) => sum + p.pts, 0), label: parts.map(p => p.name).join("、") };
+}
 const TILE_FONT = '"PingFang SC","Noto Sans SC","WenQuanYi Micro Hei","Droid Sans Fallback",sans-serif';
 function tileSvg(id) {
   const suit = Math.floor(id / 9);
@@ -111,27 +143,46 @@ function makeTileButton(id, onClick, extra) {
   el.onclick = onClick;
   return el;
 }
-function startTable() {
-  const root = document.querySelector("#app");
-  root.classList.add("scene-ghost");
-  root.classList.remove("scene-gear");
+function newWall() {
   const wall = [];
   for (let i = 0; i < 27; i++) for (let k = 0; k < 4; k++) wall.push(i);
   for (let i = wall.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [wall[i], wall[j]] = [wall[j], wall[i]];
   }
-  let hand = wall.splice(0, 13).sort((a, b) => a - b);
-  let drawn = wall.pop();
-  const river = [];
+  return wall;
+}
+function startTable() {
+  const root = document.querySelector("#app");
+  root.classList.add("scene-ghost");
+  root.classList.remove("scene-gear");
+  let handNo = 1;
+  let score = 0;
+  let wall = [];
+  let hand = [];
+  let drawn = null;
+  let river = [];
   let busy = false;
-  let fresh = true;
+  let fresh = false;
+  let follow = false;
+  deal();
+  function deal() {
+    wall = newWall();
+    hand = wall.splice(0, 13).sort((a, b) => a - b);
+    drawn = wall.pop();
+    river = [];
+    busy = false;
+    fresh = true;
+    follow = false;
+    render();
+  }
   function render() {
-    const huOk = drawn != null && canHu(hand.concat([drawn]));
-    root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>牌桌</h2><span>牌墙 ${wall.length}</span></div>
-      <div class="panel">夜市收摊后只剩这一桌。点一张打进河里，再摸一张。<br>${huOk ? "四组加一对已经凑齐，可以胡。" : "四组刻子或顺子，再加一对，就可以胡。没有对手，不限时间。"}</div>
+    const full = drawn == null ? hand.slice() : hand.concat([drawn]);
+    const huOk = drawn != null && canHu(full);
+    root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>牌桌</h2><span>第 ${handNo}/4 副</span></div>
+      <div class="panel">累计 ${score} 分。手牌左右滑，点一张打出后再摸。<br>${huOk ? "四组加一对已经凑齐，可以胡。" : "平胡 1 分，碰碰胡 2 分，清一色 4 分。牌墙 " + wall.length + "。"}</div>
       <div class="felt">
-        <div class="hand"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
+        <div class="hand-scroll" id="hand-scroll"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
         <div class="river-label">打出</div>
         <div class="river" id="river"></div>
       </div>
@@ -140,8 +191,7 @@ function startTable() {
     const handBox = document.getElementById("hand");
     hand.forEach((t, i) => handBox.appendChild(makeTileButton(t, () => discard("hand", i))));
     if (drawn != null) {
-      const el = makeTileButton(drawn, () => discard("draw"), fresh ? "fresh" : "");
-      document.getElementById("draw").appendChild(el);
+      document.getElementById("draw").appendChild(makeTileButton(drawn, () => discard("draw"), fresh ? "fresh" : ""));
     }
     fresh = false;
     const riverBox = document.getElementById("river");
@@ -152,11 +202,13 @@ function startTable() {
       el.innerHTML = tileSvg(t);
       riverBox.appendChild(el);
     });
+    const sc = document.getElementById("hand-scroll");
+    if (follow && sc) sc.scrollLeft = sc.scrollWidth;
     const hu = document.getElementById("hu");
     if (huOk) hu.onclick = () => {
       if (busy) return;
-      if (window.snd) window.snd.ok();
-      endTable(true);
+      busy = true;
+      finishHand(true);
     };
   }
   function discard(from, i) {
@@ -177,21 +229,34 @@ function startTable() {
         drawn = null;
       }
       river.push(tile);
-      if (!wall.length) { endTable(false); return; }
+      if (!wall.length) { finishHand(false); return; }
       drawn = wall.pop();
       fresh = true;
+      follow = true;
       busy = false;
       render();
     }, 200);
   }
-  function endTable(win) {
-    root.innerHTML = `<div class="top"><h2>${win ? "胡了" : "牌墙空了"}</h2></div>
-      <div class="panel">${win ? "四组刻子或顺子，再加一对，这一桌收了。" : "这局没胡成。牌墙已经摸完，可以再开一桌。"}</div>
-      <div class="row"><button id="again" type="button">再来一局</button><button class="ghost" id="back" type="button">返回</button></div>`;
-    document.getElementById("again").onclick = startTable;
-    document.getElementById("back").onclick = () => { location.href = location.pathname; };
+  function finishHand(won) {
+    const award = won ? huAward(hand.concat([drawn])) : null;
+    if (award) score += award.pts;
+    if (window.snd) (won ? window.snd.ok() : window.snd.bad && window.snd.bad());
+    const done = handNo >= 4;
+    const detail = award
+      ? `${award.parts.map(p => p.name + " " + p.pts + " 分").join("，")}。本副 ${award.pts} 分。`
+      : "这副没胡成，本副 0 分。";
+    const tail = done ? `四副打完，这一坐累计 ${score} 分。` : `累计 ${score} 分。`;
+    const tiles = won ? hand.concat([drawn]).slice().sort((a, b) => a - b) : [];
+    root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>${won ? award.label : "没胡成"}</h2><span>第 ${handNo}/4 副</span></div>
+      <div class="panel">${detail}<br>${tail}</div>
+      ${tiles.length ? `<div class="felt"><div class="hand-scroll">${tiles.map(t => `<div class="tile">${tileSvg(t)}</div>`).join("")}</div></div>` : ""}
+      <div class="row">${done ? `<button id="again" type="button">再坐一回</button>` : `<button id="next" type="button">下一副</button>`}<button class="ghost" id="leave" type="button">返回</button></div>`;
+    const leave = () => { location.href = location.pathname; };
+    document.getElementById("back").onclick = leave;
+    document.getElementById("leave").onclick = leave;
+    if (done) document.getElementById("again").onclick = startTable;
+    else document.getElementById("next").onclick = () => { handNo++; deal(); };
   }
-  render();
 }
 function gearSvg() {
   const teeth = [];
@@ -218,6 +283,192 @@ function affected(len, size, i) {
 function spin(turns, size, i) {
   affected(turns.length, size, i).forEach(k => { turns[k] = (turns[k] + 1) % 4; });
 }
+function runCells(board, size) {
+  const mark = new Set();
+  const faceAt = (i) => (board[i] == null ? null : (typeof board[i] === "number" ? board[i] : board[i].face));
+  for (let r = 0; r < size; r++) {
+    let c = 0;
+    while (c < size) {
+      const v = faceAt(r * size + c);
+      if (v == null) { c++; continue; }
+      let k = c + 1;
+      while (k < size && faceAt(r * size + k) === v) k++;
+      if (k - c >= 3) for (let i = c; i < k; i++) mark.add(r * size + i);
+      c = Math.max(k, c + 1);
+    }
+  }
+  for (let c = 0; c < size; c++) {
+    let r = 0;
+    while (r < size) {
+      const v = faceAt(r * size + c);
+      if (v == null) { r++; continue; }
+      let k = r + 1;
+      while (k < size && faceAt(k * size + c) === v) k++;
+      if (k - r >= 3) for (let i = r; i < k; i++) mark.add(i * size + c);
+      r = Math.max(k, r + 1);
+    }
+  }
+  return mark;
+}
+function fallGears(board, size) {
+  for (let c = 0; c < size; c++) {
+    const vals = [];
+    for (let r = 0; r < size; r++) if (board[r * size + c] != null) vals.push(board[r * size + c]);
+    const pad = size - vals.length;
+    for (let r = 0; r < size; r++) board[r * size + c] = r < pad ? null : vals[r - pad];
+  }
+}
+function biasedFace(board, size, index) {
+  const below = index + size;
+  if (below < board.length && board[below] && Math.random() < 0.55) return board[below].face;
+  if (index % size > 0 && board[index - 1] && Math.random() < 0.35) return board[index - 1].face;
+  return Math.floor(Math.random() * 4);
+}
+function fillGears(board, size, reserve) {
+  let left = reserve;
+  for (let i = board.length - 1; i >= 0; i--) {
+    if (board[i] != null) continue;
+    if (left <= 0) break;
+    const face = biasedFace(board, size, i);
+    board[i] = { face, ang: face };
+    left--;
+  }
+  return left;
+}
+function settleBoard(board, size, reserve) {
+  let gained = 0;
+  let left = reserve;
+  for (let pass = 0; pass < 2; pass++) {
+    const cells = runCells(board, size);
+    if (!cells.size) break;
+    gained += cells.size;
+    cells.forEach(i => { board[i] = null; });
+    fallGears(board, size);
+    if (board.every(v => v == null)) return { gained, empty: true, reserve: left };
+  }
+  if (gained) left = fillGears(board, size, left);
+  return { gained, empty: board.every(v => v == null), reserve: left };
+}
+function cloneBoard(board) {
+  return board.map(g => (g ? { face: g.face, ang: g.ang } : null));
+}
+function rotateGears(board, size, i) {
+  affected(board.length, size, i).forEach(k => {
+    const g = board[k];
+    if (!g) return;
+    g.face = (g.face + 1) % 4;
+    g.ang += 1;
+  });
+}
+function tapWouldClear(board, size, i) {
+  const copy = cloneBoard(board);
+  rotateGears(copy, size, i);
+  return runCells(copy, size).size > 0;
+}
+function hasClearTap(board, size) {
+  for (let i = 0; i < board.length; i++) if (board[i] && tapWouldClear(board, size, i)) return true;
+  return false;
+}
+function makeClearBoard(size) {
+  for (let n = 0; n < 40; n++) {
+    const board = Array(size * size).fill(0).map(() => {
+      const face = Math.floor(Math.random() * 4);
+      return { face, ang: face };
+    });
+    settleBoard(board, size, 999);
+    if (board.every(Boolean) && runCells(board, size).size === 0 && hasClearTap(board, size)) return board;
+  }
+  const board = Array(size * size).fill(0).map(() => ({ face: 0, ang: 0 }));
+  board[0] = { face: 1, ang: 1 };
+  board[1] = { face: 1, ang: 1 };
+  board[2] = { face: 0, ang: 0 };
+  return board;
+}
+function startClear() {
+  const root = document.querySelector("#app");
+  root.classList.add("scene-gear");
+  root.classList.remove("scene-ghost");
+  let wave = 1;
+  let total = 0;
+  beginWave();
+  function beginWave() {
+    const size = wave <= 3 ? 5 : 6;
+    let board = makeClearBoard(size);
+    let reserve = size * size * 3;
+    let waveScore = 0;
+    let lock = false;
+    render();
+    function render(drop) {
+      root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>消齿</h2><span>第 ${wave}/5 波</span></div>
+        <div class="panel">点一颗，它和上下左右一起转。横竖三个以上同向就消去，剩下的往下掉，上面用待补的新齿填上。本波消去 ${waveScore}，累计 ${total + waveScore}，待补 ${reserve}。不限时间。</div>
+        <div class="gear-plate"><div class="grid" id="grid"></div></div>`;
+      document.getElementById("back").onclick = () => { location.href = location.pathname; };
+      const g = document.getElementById("grid");
+      g.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      g.style.gap = size >= 6 ? "4px" : "6px";
+      board.forEach((cell, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        if (!cell) {
+          b.className = "gear";
+          b.disabled = true;
+          b.setAttribute("aria-label", "空");
+        } else {
+          b.className = "gear" + (cell.face === 0 ? " solved" : "") + (drop ? " drop" : "");
+          b.setAttribute("aria-label", cell.face === 0 ? "红齿朝上" : "红齿未朝上");
+          b.innerHTML = `<span class="gear-spin">${gearSvg()}</span>`;
+          b.querySelector(".gear-spin").style.transform = `rotate(${cell.ang * 90}deg)`;
+          b.onclick = () => onTap(i);
+        }
+        g.appendChild(b);
+      });
+    }
+    function paint() {
+      const buttons = document.querySelectorAll("#grid .gear");
+      board.forEach((cell, i) => {
+        const b = buttons[i];
+        if (!b || !cell) return;
+        b.classList.toggle("solved", cell.face === 0);
+        const spin = b.querySelector(".gear-spin");
+        if (spin) spin.style.transform = `rotate(${cell.ang * 90}deg)`;
+        b.setAttribute("aria-label", cell.face === 0 ? "红齿朝上" : "红齿未朝上");
+      });
+    }
+    function onTap(i) {
+      if (lock || !board[i]) return;
+      lock = true;
+      if (window.snd) window.snd.tap();
+      rotateGears(board, size, i);
+      paint();
+      setTimeout(() => {
+        const first = runCells(board, size);
+        const buttons = document.querySelectorAll("#grid .gear");
+        first.forEach(k => { if (buttons[k]) buttons[k].classList.add("clearing"); });
+        setTimeout(() => {
+          const settled = settleBoard(board, size, reserve);
+          reserve = settled.reserve;
+          waveScore += settled.gained;
+          if (settled.gained && window.snd) window.snd.ok();
+          if (settled.empty || !hasClearTap(board, size)) endWave(settled.empty);
+          else { lock = false; render(true); }
+        }, first.size ? 180 : 40);
+      }, 280);
+    }
+    function endWave(cleared) {
+      total += waveScore;
+      const last = wave >= 5;
+      const why = cleared ? "这一波清盘了。" : "没有能连成三个的转法了。";
+      root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>第 ${wave}/5 波</h2></div>
+        <div class="panel">${why}<br>本波消去 ${waveScore}。累计 ${total}。</div>
+        <div class="row">${last ? `<button id="again" type="button">再消五波</button>` : `<button id="next" type="button">下一波</button>`}<button class="ghost" id="leave" type="button">返回</button></div>`;
+      const leave = () => { location.href = location.pathname; };
+      document.getElementById("back").onclick = leave;
+      document.getElementById("leave").onclick = leave;
+      if (last) document.getElementById("again").onclick = startClear;
+      else document.getElementById("next").onclick = () => { wave++; beginWave(); };
+    }
+  }
+}
 function startGear() {
   const root = document.querySelector("#app");
   root.classList.add("scene-gear");
@@ -240,8 +491,10 @@ function startGear() {
     let lock = false;
     root.innerHTML = `<div class="top"><button class="ghost" id="back" type="button">返回</button><h2>转齿 ${n + 1}/8</h2></div>
       <div class="panel">点一颗齿轮，它和上下左右各转四分之一圈。红齿朝上即过关，这时整颗变成金色。格子 ${size}×${size}，步数不限。</div>
-      <div class="gear-plate"><div class="grid" id="grid"></div></div>`;
+      <div class="gear-plate"><div class="grid" id="grid"></div></div>
+      <div class="row"><button class="ghost" id="to-clear" type="button">消齿</button></div>`;
     document.getElementById("back").onclick = () => { location.href = location.pathname; };
+    document.getElementById("to-clear").onclick = () => startClear();
     const g = document.getElementById("grid");
     g.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
     const buttons = [];
@@ -276,9 +529,8 @@ function startGear() {
         if (window.snd) window.snd.ok();
         setTimeout(() => {
           if (n === 7) {
-            root.innerHTML = `<div class="top"><h2>八关都过了</h2></div><div class="panel">每颗齿轮的红齿都转到了朝上。</div><div class="row"><button id="again" type="button">从头再来</button><button class="ghost" id="back" type="button">返回</button></div>`;
-            document.getElementById("again").onclick = startGear;
-            document.getElementById("back").onclick = () => { location.href = location.pathname; };
+            root.innerHTML = `<div class="top"><h2>八关都过了</h2></div><div class="panel">红齿都朝上了。下一章是消齿。</div>`;
+            setTimeout(() => startClear(), 700);
           } else play(n + 1);
         }, 320);
       }

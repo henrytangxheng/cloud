@@ -92,9 +92,13 @@
     border:1px solid rgba(226, 176, 96, .45);
     box-shadow:inset 0 0 0 4px rgba(92, 28, 36, .45);
   }
-  .hand { display:flex; align-items:flex-end; gap:8px; }
-  .hand-main { display:flex; flex-wrap:wrap; gap:4px; flex:1; }
-  .hand-draw { min-width:46px; min-height:64px; }
+  .hand-scroll {
+    display:flex; flex-wrap:nowrap; align-items:flex-end; gap:10px;
+    overflow-x:auto; overscroll-behavior-x:contain; touch-action:pan-x;
+    padding:2px 2px 8px; scrollbar-width:thin;
+  }
+  .hand-main, .hand-draw { display:flex; flex-wrap:nowrap; gap:4px; flex:0 0 auto; }
+  .hand-draw { margin-left:6px; min-height:66px; }
   .tile, .river-tile {
     padding:0; margin:0; background:transparent; box-shadow:none; border-radius:7px;
     line-height:0; font-size:0; color:inherit;
@@ -104,10 +108,10 @@
   .mj-face { width:100%; height:100%; display:block; }
   .river-label { margin:10px 2px 4px; font-size:14px; letter-spacing:2px; color:#f0d7a4; }
   .river {
-    display:flex; flex-wrap:wrap; gap:4px; min-height:52px;
-    padding:6px; border-radius:12px; background:rgba(0,0,0,.22);
+    display:flex; flex-wrap:nowrap; gap:4px; min-height:52px; overflow-x:auto;
+    touch-action:pan-x; padding:6px; border-radius:12px; background:rgba(0,0,0,.22);
   }
-  .river-tile { width:32px; height:46px; }
+  .river-tile { width:32px; height:46px; flex:0 0 auto; }
   .tile.fresh { animation:tile-in .28s ease; }
   .tile.toss { animation:tile-toss .2s ease forwards; }
   .river-tile.land { animation:tile-land .28s ease; }
@@ -133,6 +137,9 @@
     transition:transform .28s cubic-bezier(.2,.8,.2,1);
   }
   .gear.solved .gear-spin { filter:drop-shadow(0 0 5px rgba(240,200,74,.85)); }
+  .gear.clearing { opacity:.15; }
+  .gear.drop { animation:fade-in .25s ease; }
+  @keyframes fade-in { from { opacity:0; } to { opacity:1; } }
   .gear-svg { width:100%; height:100%; display:block; overflow:visible; }
 </style>
 </head>
@@ -173,8 +180,8 @@ const HELP = {
   lamp: ["点一盏灯，它和上下左右相邻的灯会一起亮灭。", "顶部写着还剩几步。步数用完前点成目标就过关，一共十二关。", "点错了用「撤回」。这一关想重来就点「重开本关」。", "步数不够时点「提示」，会加三步。"],
   pin: ["拖动或左右滑移动底板。", "珠子碰到砖就打掉一块。", "珠子落到底板下面这一局结束。", "砖都打掉就过关。"],
   mem: ["点一张牌翻开，再点第二张。", "两张图案一样就留在桌面上。", "不一样会盖回去。", "四对都找到就过关。"],
-  table: ["万、筒、条各从一到九，每种四张。只有自己一个人打。", "开局十三张，再摸一张，新牌单独放在右边。", "点一张打到下面「打出」那一排，然后再摸一张。", "四组刻子或顺子，再加一对，就可以点胡。没有对手，也不限时间。"],
-  gear: ["点一颗齿轮，它和上下左右各转四分之一圈。", "红色齿和箭头转到朝上，这一关就过。朝上的齿轮会变成金色。", "一共八关。前四关三乘三，接着两关四乘四，最后两关五乘五。", "步数不限。盘面是转乱的，一定转得回来。"]
+  table: ["万、筒、条各从一到九，每种四张。只有自己一个人打。", "手牌排成一行，可以左右滑动。点一张打到下面「打出」，再摸一张。", "四组刻子或顺子，再加一对，就可以点胡。", "一坐四副。平胡 1 分，碰碰胡 2 分，清一色 4 分。胡了换一副新牌墙，分数累加。可以随时返回。"],
+  gear: ["点一颗齿轮，它和上下左右各转四分之一圈。", "红色齿转到朝上，这一关就过。朝上的齿轮会变成金色。", "先打八关。前四关三乘三，接着两关四乘四，最后两关五乘五。步数不限。", "八关过后进入消齿，盘面上也可以直接点「消齿」。同向的齿横竖连成三个就消去，一共五波。"]
 };
 
 function showMenu() {
@@ -190,8 +197,8 @@ function showMenu() {
     </div>
     <p class="lead">上面是短局，这一类不再增加。</p>
     <div class="menu">
-      <button class="game-card" id="go-table"><strong>牌桌</strong><span>夜市收摊后的单机长局。自己摸打万筒条，打出后再摸，四组一对可以胡。</span></button>
-      <button class="game-card" id="go-gear"><strong>转齿</strong><span>解谜长局。点齿轮，带动上下左右转一格，红齿朝上就过关。</span></button>
+      <button class="game-card" id="go-table"><strong>牌桌</strong><span>一坐四副。胡牌按平胡、碰碰胡、清一色计分，再开新牌墙。</span></button>
+      <button class="game-card" id="go-gear"><strong>转齿</strong><span>先把红齿转到朝上。八关之后是消齿，连消同向的齿轮。</span></button>
     </div>`;
   document.getElementById("go-tile").onclick = () => showHelp("夜摊", HELP.tile, startTile);
   document.getElementById("go-run").onclick = () => showHelp("巷口", HELP.run, startRun);
@@ -583,6 +590,7 @@ else if (play === "pin") startPin();
 else if (play === "mem") startMem();
 else if (play === "table") startTable();
 else if (play === "gear") startGear();
+else if (play === "clear") startClear();
 else showMenu();
 </script>
 </body>
