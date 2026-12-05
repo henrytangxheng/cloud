@@ -246,9 +246,9 @@ function startRun() {
   const cv = document.getElementById("cv");
   const ctx = cv.getContext("2d");
   const sprites = {};
-  ["hero","box","bell","pole"].forEach(name => {
+  ["hero","box","bell","pole","alley"].forEach(name => {
     const img = new Image();
-    img.src = "art/" + name + ".png";
+    img.src = "art/" + name + (name === "alley" ? ".jpg" : ".png");
     sprites[name] = img;
   });
   function blit(name, x, y, w, h) {
@@ -285,18 +285,9 @@ function startRun() {
         return true;
       });
     }
-    const sky = ctx.createLinearGradient(0,0,0,540);
-    sky.addColorStop(0, "#8fd0c8"); sky.addColorStop(1, "#1f8a70");
-    ctx.fillStyle = sky; ctx.fillRect(0,0,360,540);
-    ctx.fillStyle = "rgba(246,241,231,.35)";
-    for (let i = 0; i < 8; i++) {
-      const y = ((i * 70 + scroll) % 560) - 20;
-      ctx.fillRect(40, y, 280, 8);
-    }
-    lanes.forEach(x => {
-      ctx.fillStyle = "rgba(7,28,34,.18)";
-      ctx.fillRect(x-30, 0, 60, 540);
-    });
+    const bg = sprites.alley;
+    if (bg && bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0, 360, 540);
+    else { ctx.fillStyle = "#8fd0c8"; ctx.fillRect(0,0,360,540); }
     objs.forEach(o => {
       const x = lanes[o.lane];
       if (o.kind === "bell") blit("bell", x-18, o.y-22, 36, 36);
