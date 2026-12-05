@@ -105,7 +105,9 @@ const MARK = { 灯:"灯", 鱼:"鱼", 伞:"伞", 茶:"茶" };
 const HELP = {
   tile: ["点牌选出三张，再点「打出」。三张要同类，或同一类的顺子。万能灯笼可以当任意一张。", "点数够目标就过这一摊，一共六个摊。第四摊起必须带「鱼」。", "选错可以点「换一张」，每摊两次。两次用完可以再看一次视频换牌。", "六个摊都过了才算赢。点数不够或组不出来，就继续换牌再打。"],
   run: ["角色会自己往前跑。左右滑切换三条车道。", "上滑，或点画面、点「跳」，越过木箱。下滑或点「滑」，从晾衣杆下面钻过去。", "捡到风铃加米数。撞上木箱或晾衣杆这一局就结束。", "本机记下最高米数。结束画面再点一下可以继续这一局一次。"],
-  lamp: ["点一盏灯，它和上下左右相邻的灯会一起亮灭。", "顶部写着还剩几步。步数用完前点成目标就过关，一共十二关。", "点错了用「撤回」。这一关想重来就点「重开本关」。", "步数不够时点「提示」，会加三步。"]
+  lamp: ["点一盏灯，它和上下左右相邻的灯会一起亮灭。", "顶部写着还剩几步。步数用完前点成目标就过关，一共十二关。", "点错了用「撤回」。这一关想重来就点「重开本关」。", "步数不够时点「提示」，会加三步。"],
+  pin: ["拖动或左右滑移动底板。", "珠子碰到砖就打掉一块。", "珠子落到底板下面这一局结束。", "砖都打掉就过关。"],
+  mem: ["点一张牌翻开，再点第二张。", "两张图案一样就留在桌面上。", "不一样会盖回去。", "四对都找到就过关。"]
 };
 
 function showMenu() {
@@ -116,10 +118,14 @@ function showMenu() {
       <button class="game-card" id="go-tile"><strong>夜摊</strong><span>怎么玩：选出三张同类或顺子，点数够了就过摊，连过六个摊。</span></button>
       <button class="game-card" id="go-run"><strong>巷口</strong><span>怎么玩：左右滑换道，上滑跳、下滑钻，捡风铃，别撞上箱子和晾衣杆。</span></button>
       <button class="game-card" id="go-lamp"><strong>拼灯</strong><span>怎么玩：点一格会连同上下左右翻转，在步数内点亮这一关。</span></button>
+      <button class="game-card" id="go-pin"><strong>弹珠</strong><span>弹球。怎么玩：拖底板接住珠子，打掉上面的砖。</span></button>
+      <button class="game-card" id="go-mem"><strong>翻牌</strong><span>记忆。怎么玩：翻开两张一样的牌就算一对。</span></button>
     </div>`;
   document.getElementById("go-tile").onclick = () => showHelp("夜摊", HELP.tile, startTile);
   document.getElementById("go-run").onclick = () => showHelp("巷口", HELP.run, startRun);
   document.getElementById("go-lamp").onclick = () => showHelp("拼灯", HELP.lamp, startLamp);
+  document.getElementById("go-pin").onclick = () => showHelp("弹珠", HELP.pin, startPin);
+  document.getElementById("go-mem").onclick = () => showHelp("翻牌", HELP.mem, startMem);
 }
 
 function showHelp(title, lines, start) {
@@ -226,6 +232,37 @@ function startTile() {
   deal();
 }
 
+function drawStreet(ctx, scroll) {
+  const sky = ctx.createLinearGradient(0, 0, 0, 540);
+  sky.addColorStop(0, "#7ec8e3");
+  sky.addColorStop(0.35, "#d7f3ea");
+  sky.addColorStop(1, "#c4a574");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 360, 540);
+  ctx.fillStyle = "#1f8a70";
+  ctx.fillRect(0, 0, 70, 540);
+  ctx.fillRect(290, 0, 70, 540);
+  ctx.fillStyle = "#f3d7a1";
+  for (let y = (scroll % 90) - 90; y < 540; y += 90) {
+    ctx.fillRect(8, y, 54, 36);
+    ctx.fillRect(298, y, 54, 36);
+    ctx.fillStyle = "#1c2b2e";
+    ctx.fillRect(16, y + 8, 16, 16);
+    ctx.fillRect(306, y + 8, 16, 16);
+    ctx.fillStyle = "#f3d7a1";
+  }
+  ctx.fillStyle = "#efe6d6";
+  ctx.fillRect(78, 0, 204, 540);
+  ctx.strokeStyle = "rgba(31,138,112,.35)";
+  ctx.lineWidth = 3;
+  const shift = scroll % 48;
+  for (let y = -48 + shift; y < 560; y += 48) {
+    ctx.beginPath();
+    ctx.moveTo(180, y);
+    ctx.lineTo(180, y + 24);
+    ctx.stroke();
+  }
+}
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x+r, y);
@@ -285,9 +322,7 @@ function startRun() {
         return true;
       });
     }
-    const bg = sprites.alley;
-    if (bg && bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0, 360, 540);
-    else { ctx.fillStyle = "#8fd0c8"; ctx.fillRect(0,0,360,540); }
+    drawStreet(ctx, scroll);
     objs.forEach(o => {
       const x = lanes[o.lane];
       if (o.kind === "bell") blit("bell", x-18, o.y-22, 36, 36);
@@ -394,7 +429,85 @@ function playLevel(level) {
   }
   render();
 }
-showMenu();
+function startPin() {
+  app.innerHTML = `<div class="top"><button class="ghost" id="back">返回</button><h2>弹珠</h2><span id="hud">准备</span></div><canvas id="cv" width="360" height="520"></canvas><p class="lead">按住画面左右拖底板。点一下发球。</p>`;
+  document.getElementById("back").onclick = () => { running = false; showMenu(); };
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  let px = 150, ball = {x:180, y:400, vx:3, vy:-4}, bricks = [], running = true, started = false, left = 0;
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) bricks.push({x: 16 + c * 56, y: 30 + r * 28, on: true});
+  left = bricks.length;
+  function loop() {
+    if (!running) return;
+    if (started) {
+      ball.x += ball.vx; ball.y += ball.vy;
+      if (ball.x < 10 || ball.x > 350) ball.vx *= -1;
+      if (ball.y < 10) ball.vy *= -1;
+      if (ball.y > 470) { running = false; snd.bad(); document.getElementById("hud").textContent = "掉下去了"; }
+      if (ball.y > 430 && ball.y < 450 && ball.x > px && ball.x < px + 70) { ball.vy = -Math.abs(ball.vy); snd.tap(); }
+      bricks.forEach(b => {
+        if (!b.on) return;
+        if (ball.x > b.x && ball.x < b.x + 50 && ball.y > b.y && ball.y < b.y + 20) {
+          b.on = false; ball.vy *= -1; left--; snd.ok();
+        }
+      });
+      if (left === 0) { running = false; document.getElementById("hud").textContent = "砖都打掉了"; }
+    }
+    ctx.fillStyle = "#12343a"; ctx.fillRect(0,0,360,520);
+    bricks.forEach(b => { if (!b.on) return; ctx.fillStyle = "#e8a317"; roundRect(ctx, b.x, b.y, 50, 18, 6); ctx.fill(); });
+    ctx.fillStyle = "#f6f1e7"; roundRect(ctx, px, 440, 70, 14, 6); ctx.fill();
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, 8, 0, Math.PI*2); ctx.fillStyle = "#1f8a70"; ctx.fill();
+    if (running) requestAnimationFrame(loop);
+  }
+  cv.addEventListener("pointermove", e => {
+    const r = cv.getBoundingClientRect();
+    px = Math.max(0, Math.min(290, (e.clientX - r.left) / r.width * 360 - 35));
+  });
+  cv.addEventListener("pointerdown", () => { if (!started) { started = true; snd.ok(); } });
+  requestAnimationFrame(loop);
+}
+function startMem() {
+  const faces = ["灯","鱼","伞","茶","灯","鱼","伞","茶"];
+  for (let i = faces.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [faces[i], faces[j]] = [faces[j], faces[i]]; }
+  const files = {灯:"suit-lantern",鱼:"suit-fish",伞:"suit-umbrella",茶:"suit-tea"};
+  let open = [], done = new Set(), lock = false;
+  function render() {
+    app.innerHTML = `<div class="top"><button class="ghost" id="back">返回</button><h2>翻牌</h2></div><div class="panel">找出四对一样的牌。已找到 ${done.size/2} 对。</div><div class="grid" id="grid"></div>`;
+    document.getElementById("back").onclick = showMenu;
+    const g = document.getElementById("grid");
+    g.style.gridTemplateColumns = "repeat(4, 1fr)";
+    faces.forEach((f, i) => {
+      const b = document.createElement("button");
+      b.className = "card";
+      b.style.width = "100%"; b.style.height = "88px";
+      const show = open.includes(i) || done.has(i);
+      b.innerHTML = show ? `<img src="art/${files[f]}.png" alt="${f}">` : `<small>翻</small>`;
+      b.onclick = () => {
+        if (lock || done.has(i) || open.includes(i)) return;
+        snd.tap(); open.push(i);
+        if (open.length === 2) {
+          lock = true;
+          const [a, c] = open;
+          if (faces[a] === faces[c]) { snd.ok(); done.add(a); done.add(c); open = []; lock = false; if (done.size === 8) { render(); return; } }
+          else setTimeout(() => { snd.bad(); open = []; lock = false; render(); }, 500);
+        }
+        render();
+      };
+      g.appendChild(b);
+    });
+    if (done.size === 8) {
+      app.insertAdjacentHTML("beforeend", `<div class="panel">四对都找到了。</div>`);
+    }
+  }
+  render();
+}
+const play = new URLSearchParams(location.search).get("play");
+if (play === "tile") startTile();
+else if (play === "run") startRun();
+else if (play === "lamp") startLamp();
+else if (play === "pin") startPin();
+else if (play === "mem") startMem();
+else showMenu();
 </script>
 </body>
 </html>
