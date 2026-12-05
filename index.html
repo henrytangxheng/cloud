@@ -221,6 +221,16 @@ function startRun() {
   document.getElementById("back").onclick = () => { running = false; showMenu(); };
   const cv = document.getElementById("cv");
   const ctx = cv.getContext("2d");
+  const sprites = {};
+  ["hero","box","bell","pole"].forEach(name => {
+    const img = new Image();
+    img.src = "art/" + name + ".png";
+    sprites[name] = img;
+  });
+  function blit(name, x, y, w, h) {
+    const img = sprites[name];
+    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w, h);
+  }
   const lanes = [70, 180, 290];
   let lane = 1, sliding = 0, dist = 0, best = Number(localStorage.getItem(BEST_KEY) || 0);
   let objs = [], spawn = 0, over = false, continued = false, running = true, jump = 0, scroll = 0;
@@ -264,24 +274,12 @@ function startRun() {
     });
     objs.forEach(o => {
       const x = lanes[o.lane];
-      if (o.kind === "bell") {
-        ctx.fillStyle = "#e8a317"; ctx.beginPath(); ctx.arc(x, o.y, 14, 0, Math.PI*2); ctx.fill();
-        ctx.strokeStyle = "#f6f1e7"; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = "#2a1c04"; ctx.font = "12px sans-serif"; ctx.fillText("铃", x-6, o.y+4);
-      } else if (o.kind === "box") {
-        ctx.fillStyle = "#c47a3a"; roundRect(ctx, x-18, o.y-16, 36, 32, 6); ctx.fill();
-        ctx.strokeStyle = "#f6f1e7"; ctx.stroke();
-      } else {
-        ctx.strokeStyle = "#f6f1e7"; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(x-26, o.y); ctx.lineTo(x+26, o.y); ctx.stroke();
-        ctx.fillStyle = "#d7ece8"; ctx.fillRect(x-8, o.y, 16, 22);
-      }
+      if (o.kind === "bell") blit("bell", x-18, o.y-22, 36, 36);
+      else if (o.kind === "box") blit("box", x-22, o.y-22, 44, 44);
+      else blit("pole", x-36, o.y-18, 72, 48);
     });
     const px = lanes[lane], py = 430 - (jump > 0 ? 78 : 0) + (sliding > 0 ? 16 : 0);
-    ctx.fillStyle = "#f6f1e7";
-    roundRect(ctx, px-16, py-28, 32, sliding>0 ? 22 : 46, 10); ctx.fill();
-    ctx.fillStyle = "#1f8a70";
-    ctx.beginPath(); ctx.arc(px, py-34, 10, 0, Math.PI*2); ctx.fill();
+    blit("hero", px-28, py-56, 56, sliding > 0 ? 36 : 64);
     document.getElementById("hud").textContent = Math.floor(dist/10) + " 米";
     if (over) {
       ctx.fillStyle = "rgba(7,28,34,.55)"; roundRect(ctx, 40, 180, 280, 150, 18); ctx.fill();
