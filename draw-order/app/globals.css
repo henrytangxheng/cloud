@@ -5,12 +5,10 @@
 :root {
   --ink: #14231c;
   --ink-soft: #3d5248;
-  --mist: #e8f0ea;
   --fog: #f4f8f5;
   --teal: #0f5c4c;
   --teal-deep: #0a3d34;
   --citrus: #e8a317;
-  --citrus-soft: #f6d98a;
   --card: rgba(255, 255, 255, 0.72);
   --line: rgba(20, 35, 28, 0.1);
   --danger: #b42318;
@@ -55,7 +53,8 @@ a {
   text-decoration: none;
 }
 
-button {
+button,
+input {
   font: inherit;
 }
 
@@ -94,7 +93,6 @@ button {
   color: #6a4a08;
   font-size: 0.86rem;
   line-height: 1.45;
-  animation: rise 0.7s ease 0.12s both;
 }
 
 .panel {
@@ -106,6 +104,15 @@ button {
   backdrop-filter: blur(14px);
   box-shadow: var(--shadow);
   animation: rise 0.75s ease 0.16s both;
+}
+
+.panel.highlight {
+  border-color: rgba(15, 92, 76, 0.28);
+}
+
+.panel.result {
+  text-align: center;
+  background: linear-gradient(160deg, rgba(232, 163, 23, 0.18), rgba(255, 255, 255, 0.78));
 }
 
 .panel-head {
@@ -120,6 +127,63 @@ button {
   font-size: 0.92rem;
   font-weight: 600;
   color: var(--teal-deep);
+  margin-bottom: 8px;
+}
+
+.panel-head .panel-title {
+  margin-bottom: 0;
+}
+
+.field-label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--teal-deep);
+  margin-bottom: 8px;
+}
+
+.field {
+  width: 100%;
+  border: 1px solid rgba(15, 92, 76, 0.2);
+  border-radius: 14px;
+  padding: 14px 14px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(15, 92, 76, 0.12);
+}
+
+.field-error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 0.86rem;
+}
+
+.hint {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.hint.tight {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+}
+
+.mono-box {
+  margin: 8px 0 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 92, 76, 0.06);
+  border: 1px dashed rgba(15, 92, 76, 0.2);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  word-break: break-all;
 }
 
 .ghost-btn {
@@ -132,89 +196,15 @@ button {
   cursor: pointer;
 }
 
+.ghost-btn.block {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  text-align: center;
+}
+
 .ghost-btn:active {
   background: rgba(15, 92, 76, 0.08);
-}
-
-.member-list {
-  display: grid;
-  gap: 8px;
-  max-height: 42vh;
-  overflow: auto;
-  padding-right: 2px;
-}
-
-.member {
-  display: grid;
-  grid-template-columns: auto 40px 1fr;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 16px;
-  border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.55);
-  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
-  cursor: pointer;
-}
-
-.member:active {
-  transform: scale(0.985);
-}
-
-.member.on {
-  border-color: rgba(15, 92, 76, 0.28);
-  background: rgba(15, 92, 76, 0.06);
-}
-
-.member input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--teal);
-}
-
-.avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: linear-gradient(145deg, #cfe7dc, #9fc9b8);
-  display: grid;
-  place-items: center;
-  color: var(--teal-deep);
-  font-weight: 700;
-  font-size: 0.9rem;
-  overflow: hidden;
-}
-
-.avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.member-name {
-  font-size: 0.98rem;
-  font-weight: 560;
-}
-
-.user-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 6px 10px 6px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid var(--line);
-  font-size: 0.84rem;
-  color: var(--ink-soft);
-  animation: rise 0.7s ease 0.14s both;
-}
-
-.user-chip .avatar {
-  width: 28px;
-  height: 28px;
-  font-size: 0.72rem;
 }
 
 .cta-wrap {
@@ -222,7 +212,11 @@ button {
   bottom: 12px;
   margin-top: 18px;
   z-index: 5;
-  animation: rise 0.8s ease 0.22s both;
+}
+
+.cta-wrap.in-panel {
+  position: static;
+  margin-top: 14px;
 }
 
 .cta {
@@ -237,6 +231,10 @@ button {
   letter-spacing: 0.06em;
   box-shadow: 0 16px 36px rgba(10, 61, 52, 0.28);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 
@@ -252,6 +250,10 @@ button {
 
 .cta.shuffling {
   animation: pulse 0.9s ease infinite;
+}
+
+.cta.linkish {
+  text-decoration: none;
 }
 
 .secondary-row {
@@ -270,6 +272,13 @@ button {
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
+  text-align: center;
+}
+
+.secondary.linkish {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .secondary:active {
@@ -290,9 +299,7 @@ button {
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid var(--line);
-  opacity: 0;
-  transform: translateY(10px);
-  animation: reveal 0.45s ease forwards;
+  animation: rise 0.45s ease both;
 }
 
 .rank-item:nth-child(1) {
@@ -317,6 +324,42 @@ button {
   color: #6a4a08;
 }
 
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #cfe7dc, #9fc9b8);
+  display: grid;
+  place-items: center;
+  color: var(--teal-deep);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.member-name {
+  font-size: 0.98rem;
+  font-weight: 560;
+}
+
+.keyword-pill {
+  margin: 0;
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 92, 76, 0.1);
+  color: var(--teal-deep);
+  font-weight: 600;
+}
+
+.big-number {
+  font-family: var(--font-display), "Noto Serif SC", serif;
+  font-size: 4.5rem;
+  line-height: 1;
+  color: #6a4a08;
+  margin: 8px 0;
+  animation: pop 0.45s ease both;
+}
+
 .empty,
 .error,
 .loading {
@@ -330,18 +373,32 @@ button {
   color: var(--danger);
 }
 
+.footer-link {
+  text-align: center;
+  margin-top: 22px;
+  font-size: 0.88rem;
+  color: var(--teal);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  background: rgba(20, 35, 28, 0.92);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  z-index: 20;
+  white-space: nowrap;
+}
+
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(12px);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes reveal {
   to {
     opacity: 1;
     transform: translateY(0);
@@ -355,6 +412,17 @@ button {
   }
   50% {
     filter: brightness(1.12);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

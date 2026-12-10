@@ -1,22 +1,14 @@
-export type Participant = {
-  id: string;
-  name: string;
-  avatar: string;
+export type PublicEntry = {
+  keyword: string;
+  number: number;
+  drawnAt: string;
 };
 
-export type AppMode = "demo" | "wecom";
-
-export type SessionUser = {
-  id: string;
-  name: string;
-  avatar: string;
-};
-
-export type BootstrapResponse = {
-  mode: AppMode;
-  configured: boolean;
-  user: SessionUser | null;
-  members: Participant[];
-  authUrl: string | null;
-  error?: string;
+export type DrawSummary = {
+  code: string;
+  size: number;
+  remaining: number;
+  complete: boolean;
+  isHost: boolean;
+  entries: PublicEntry[];
 };

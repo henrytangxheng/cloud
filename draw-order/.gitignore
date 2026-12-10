@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# local pglite
+.pglite/
+
 # production
 /build
 

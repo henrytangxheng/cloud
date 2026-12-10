@@ -1,5 +1,5 @@
-import DrawApp from "@/components/DrawApp";
+import CreateHome from "@/components/CreateHome";
 
 export default function HomePage() {
-  return <DrawApp />;
+  return <CreateHome />;
 }
