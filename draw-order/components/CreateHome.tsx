@@ -45,7 +45,7 @@ export default function CreateHome() {
         const map: Record<string, string> = {
           keywords_empty: "请填写关键字",
           keywords_too_few: "至少 2 个关键字",
-          keywords_too_many: "最多 80 个关键字",
+          keywords_too_many: "最多 60 个关键字",
           keywords_duplicate: "存在重复关键字（忽略大小写）",
           keywords_invalid: "存在无效关键字",
           create_quota: "创建过于频繁，请稍后再试",
@@ -186,7 +186,7 @@ export default function CreateHome() {
           placeholder={"张三\n李四\n王五"}
         />
         <p className="hint">
-          当前 {previewCount} 个（2–80）。去空行、去首尾空格，忽略大小写去重。号码数 N = 人数。
+          当前 {previewCount} 个（2–60）。去空行、去首尾空格，忽略大小写去重。号码数 N = 人数。
         </p>
       </section>
 

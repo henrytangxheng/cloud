@@ -6,6 +6,7 @@ import {
   clearAuthFailures,
   recordAuthFailure,
 } from "@/lib/rate-limit";
+import { assertSameSiteMutation } from "@/lib/request-guard";
 import {
   openParticipantBinding,
   participantCookieName,
@@ -24,6 +25,7 @@ export async function POST(request: Request, ctx: Ctx) {
 
   let accessKey = "";
   try {
+    assertSameSiteMutation(request);
     const body = (await request.json()) as { keyword?: unknown; accessKey?: unknown };
     const raw =
       typeof body.accessKey === "string"
@@ -32,14 +34,20 @@ export async function POST(request: Request, ctx: Ctx) {
           ? body.keyword
           : "";
     accessKey = raw.slice(0, 40);
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "invalid_body";
+    if (message === "csrf_rejected") {
+      return NextResponse.json({ error: "csrf_rejected" }, { status: 403, headers });
+    }
     return NextResponse.json({ error: "invalid_body" }, { status: 400, headers });
   }
 
   try {
     await assertNotLocked(bucket);
 
-    const binding = openParticipantBinding(readCookie(request, participantCookieName(code)));
+    const binding = await openParticipantBinding(
+      readCookie(request, participantCookieName(code)),
+    );
     if (!binding || binding.drawCode !== code) {
       return NextResponse.json({ error: "binding_required" }, { status: 401, headers });
     }
@@ -85,10 +93,12 @@ export async function POST(request: Request, ctx: Ctx) {
       binding_mismatch: 403,
       binding_required: 401,
       bound_elsewhere: 409,
+      reserved_elsewhere: 409,
       not_found: 404,
       completed: 409,
       draws_full: 409,
       rate_limited: 429,
+      csrf_rejected: 403,
     };
     return NextResponse.json(
       { error: message },

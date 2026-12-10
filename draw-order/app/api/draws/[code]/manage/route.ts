@@ -25,15 +25,14 @@ export async function GET(request: Request, ctx: Ctx) {
     return NextResponse.json({ error: "not_found" }, { status: 404, headers });
   }
 
-  const token = readHostToken(request, code);
+  const token = await readHostToken(request, code);
   if (!isHostForDraw(draw, token)) {
     return NextResponse.json({ error: "forbidden" }, { status: 403, headers });
   }
 
   const view = await buildManageView(draw);
   const response = NextResponse.json(view, { headers });
-  // 刷新 Cookie，避免依赖 URL 令牌
-  response.cookies.set(hostCookieName(code), sealHostProof(code, token!), {
+  response.cookies.set(hostCookieName(code), await sealHostProof(code, token!), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -64,21 +63,20 @@ export async function POST(request: Request, ctx: Ctx) {
     return NextResponse.json({ error: "invalid_body" }, { status: 400, headers });
   }
 
-  const token = readHostToken(request, code, bodyToken);
+  const token = await readHostToken(request, code, bodyToken);
   if (!token) {
     return NextResponse.json({ error: "forbidden" }, { status: 403, headers });
   }
 
   try {
     if (action === "unlock") {
-      // 用一次性粘贴的令牌写入 Cookie
       const draw = await getDrawByCode(code);
       if (!draw || !isHostForDraw(draw, token)) {
         return NextResponse.json({ error: "forbidden" }, { status: 403, headers });
       }
       const view = await buildManageView(draw);
       const response = NextResponse.json(view, { headers });
-      response.cookies.set(hostCookieName(code), sealHostProof(code, token), {
+      response.cookies.set(hostCookieName(code), await sealHostProof(code, token), {
         httpOnly: true,
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",

@@ -85,6 +85,8 @@ export default function DrawRoom({ code }: { code: string }) {
           keyword_not_found: "口令不正确或不在本场名单",
           rate_limited: "尝试过多，请稍后再试",
           not_found: "抽签不存在",
+          reserved_elsewhere: "该口令已在其他设备占用",
+          bound_elsewhere: "该口令已在其他设备抽取",
         };
         setKeywordError(map[json.error || ""] || "进入失败");
         return;

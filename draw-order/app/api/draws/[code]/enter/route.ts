@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/client-ip";
 import { randomId } from "@/lib/ids";
-import { LIMITS, enterWithAccessKey, getDrawByCode } from "@/lib/lottery";
+import {
+  LIMITS,
+  enterWithAccessKey,
+  getDrawByCode,
+  reserveAccessKey,
+} from "@/lib/lottery";
 import {
   assertNotLocked,
   clearAuthFailures,
   recordAuthFailure,
 } from "@/lib/rate-limit";
+import { assertSameSiteMutation } from "@/lib/request-guard";
 import {
   openParticipantBinding,
   participantCookieName,
@@ -26,6 +32,7 @@ export async function POST(request: Request, ctx: Ctx) {
 
   let accessKey = "";
   try {
+    assertSameSiteMutation(request);
     const body = (await request.json()) as { keyword?: unknown; accessKey?: unknown };
     const raw =
       typeof body.accessKey === "string"
@@ -34,7 +41,11 @@ export async function POST(request: Request, ctx: Ctx) {
           ? body.keyword
           : "";
     accessKey = raw.slice(0, 40);
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "invalid_body";
+    if (message === "csrf_rejected") {
+      return NextResponse.json({ error: "csrf_rejected" }, { status: 403, headers });
+    }
     return NextResponse.json({ error: "invalid_body" }, { status: 400, headers });
   }
 
@@ -55,26 +66,60 @@ export async function POST(request: Request, ctx: Ctx) {
     }
 
     const cookieName = participantCookieName(code);
-    const existing = openParticipantBinding(readCookie(request, cookieName));
-    const existingMatch =
-      existing && existing.drawCode === code
-        ? { accessKey: existing.accessKey, keywordKey: existing.keywordKey }
+    const existing = await openParticipantBinding(readCookie(request, cookieName));
+    const matchedExisting =
+      existing &&
+      existing.drawCode === code &&
+      existing.accessKey === accessKey.trim()
+        ? existing
         : null;
 
-    const result = await enterWithAccessKey(code, accessKey, existingMatch);
-    await clearAuthFailures(bucket);
+    const bindingId = matchedExisting?.bindingId ?? randomId();
 
-    const bindingId =
-      existing && existing.accessKey === result.accessKey && existing.drawCode === code
-        ? existing.bindingId
-        : randomId();
+    const preview = await enterWithAccessKey(
+      code,
+      accessKey,
+      matchedExisting
+        ? { accessKey: matchedExisting.accessKey, keywordKey: matchedExisting.keywordKey }
+        : null,
+    );
+    if (preview.reservedElsewhere || preview.boundElsewhere) {
+      await clearAuthFailures(bucket);
+      return NextResponse.json(
+        {
+          error: preview.boundElsewhere ? "bound_elsewhere" : "reserved_elsewhere",
+          label: null,
+          drawn: preview.drawn,
+          number: null,
+          size: preview.size,
+          drawnCount: preview.drawnCount,
+          remaining: preview.remaining,
+          completed: preview.completed,
+          board: [],
+          canClaim: false,
+        },
+        { status: 409, headers },
+      );
+    }
+
+    await reserveAccessKey(code, accessKey, {
+      accessKey: preview.accessKey,
+      keywordKey: preview.keywordKey,
+      bindingId,
+    });
+
+    const result = await enterWithAccessKey(code, accessKey, {
+      accessKey: preview.accessKey,
+      keywordKey: preview.keywordKey,
+    });
+    await clearAuthFailures(bucket);
 
     const response = NextResponse.json(
       {
         label: result.label,
         drawn: result.drawn,
         number: result.number,
-        boundElsewhere: result.boundElsewhere,
+        boundElsewhere: false,
         size: result.size,
         drawnCount: result.drawnCount,
         remaining: result.remaining,
@@ -87,7 +132,7 @@ export async function POST(request: Request, ctx: Ctx) {
 
     response.cookies.set(
       cookieName,
-      sealParticipantBinding({
+      await sealParticipantBinding({
         drawCode: code,
         accessKey: result.accessKey,
         keywordKey: result.keywordKey,
@@ -121,10 +166,14 @@ export async function POST(request: Request, ctx: Ctx) {
     if (message === "rate_limited") {
       return NextResponse.json({ error: "rate_limited" }, { status: 429, headers });
     }
+    if (message === "reserved_elsewhere" || message === "bound_elsewhere") {
+      return NextResponse.json({ error: message }, { status: 409, headers });
+    }
     const map: Record<string, number> = {
       invalid_keyword: 400,
       keyword_not_found: 403,
       not_found: 404,
+      csrf_rejected: 403,
     };
     return NextResponse.json(
       { error: message },

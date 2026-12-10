@@ -1,21 +1,58 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { sql } from "./db";
 
-const FALLBACK_SECRET = "draw-order-dev-only-secret";
-
-function secret(): string {
-  return process.env.DRAW_TOKEN_SECRET?.trim() || FALLBACK_SECRET;
-}
+const cache = globalThis as unknown as { drawHmacSecret?: string };
 
 function b64url(input: string | Buffer): string {
   return Buffer.from(input).toString("base64url");
 }
 
-function sign(payload: string): string {
-  return createHmac("sha256", secret()).update(payload).digest("base64url");
+/**
+ * 签名密钥：优先环境变量；否则从数据库读取/生成随机密钥并持久化。
+ * 绝不在源码中硬编码回退密钥。
+ */
+export async function getSigningSecret(): Promise<string> {
+  const fromEnv = process.env.DRAW_TOKEN_SECRET?.trim();
+  if (fromEnv) {
+    cache.drawHmacSecret = fromEnv;
+    return fromEnv;
+  }
+  if (cache.drawHmacSecret) return cache.drawHmacSecret;
+
+  const existing = await sql<{ value: string }>(
+    "select value from app_kv where key = $1 limit 1",
+    ["hmac_secret"],
+  );
+  if (existing[0]?.value) {
+    cache.drawHmacSecret = existing[0].value;
+    return existing[0].value;
+  }
+
+  const generated = randomBytes(32).toString("base64url");
+  await sql(
+    `insert into app_kv (key, value) values ($1, $2)
+     on conflict (key) do nothing`,
+    ["hmac_secret", generated],
+  );
+  const again = await sql<{ value: string }>(
+    "select value from app_kv where key = $1 limit 1",
+    ["hmac_secret"],
+  );
+  const value = again[0]?.value;
+  if (!value) {
+    throw new Error("signing_secret_unavailable");
+  }
+  cache.drawHmacSecret = value;
+  return value;
 }
 
-function verify(payload: string, signature: string): boolean {
-  const expected = sign(payload);
+async function sign(payload: string): Promise<string> {
+  const secret = await getSigningSecret();
+  return createHmac("sha256", secret).update(payload).digest("base64url");
+}
+
+async function verify(payload: string, signature: string): Promise<boolean> {
+  const expected = await sign(payload);
   const a = Buffer.from(signature);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
@@ -29,16 +66,18 @@ export type ParticipantBinding = {
   exp: number;
 };
 
-export function sealParticipantBinding(data: ParticipantBinding): string {
+export async function sealParticipantBinding(data: ParticipantBinding): Promise<string> {
   const payload = b64url(JSON.stringify(data));
-  return `${payload}.${sign(payload)}`;
+  return `${payload}.${await sign(payload)}`;
 }
 
-export function openParticipantBinding(raw: string | undefined | null): ParticipantBinding | null {
+export async function openParticipantBinding(
+  raw: string | undefined | null,
+): Promise<ParticipantBinding | null> {
   if (!raw) return null;
   try {
     const [payload, signature] = raw.split(".");
-    if (!payload || !signature || !verify(payload, signature)) return null;
+    if (!payload || !signature || !(await verify(payload, signature))) return null;
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as ParticipantBinding;
     if (
       !parsed.drawCode ||
@@ -73,18 +112,20 @@ export function hostCookieName(code: string): string {
   return `draw_host_${code}`;
 }
 
-export function sealHostProof(code: string, hostToken: string): string {
+export async function sealHostProof(code: string, hostToken: string): Promise<string> {
   const payload = b64url(
     JSON.stringify({ code, hostToken, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 }),
   );
-  return `${payload}.${sign(payload)}`;
+  return `${payload}.${await sign(payload)}`;
 }
 
-export function openHostProof(raw: string | undefined | null): { code: string; hostToken: string } | null {
+export async function openHostProof(
+  raw: string | undefined | null,
+): Promise<{ code: string; hostToken: string } | null> {
   if (!raw) return null;
   try {
     const [payload, signature] = raw.split(".");
-    if (!payload || !signature || !verify(payload, signature)) return null;
+    if (!payload || !signature || !(await verify(payload, signature))) return null;
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
       code?: string;
       hostToken?: string;
@@ -97,18 +138,18 @@ export function openHostProof(raw: string | undefined | null): { code: string; h
   }
 }
 
-/** 从 Cookie / 请求头 / JSON 体读取管理令牌（不再依赖长期 URL query） */
-export function readHostToken(
+/** 从 Cookie / 请求头 / JSON 体读取管理令牌（不依赖长期 URL query） */
+export async function readHostToken(
   request: Request,
   code: string,
   bodyToken?: unknown,
-): string | null {
+): Promise<string | null> {
   const headerToken = request.headers.get("x-draw-host-token")?.trim();
   if (headerToken) return headerToken;
 
   if (typeof bodyToken === "string" && bodyToken.trim()) return bodyToken.trim();
 
-  const proof = openHostProof(readCookie(request, hostCookieName(code)));
+  const proof = await openHostProof(readCookie(request, hostCookieName(code)));
   if (proof && proof.code === code) return proof.hostToken;
 
   return null;

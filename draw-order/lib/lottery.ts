@@ -34,11 +34,11 @@ export type KeywordStatus = {
 
 export const LIMITS = {
   minKeywords: 2,
-  maxKeywords: 80,
-  createPerHour: 5,
+  maxKeywords: 60,
+  createPerHour: 3,
   failWindowMs: 15 * 60 * 1000,
-  maxFails: 8,
-  lockMs: 30 * 60 * 1000,
+  maxFails: 5,
+  lockMs: 45 * 60 * 1000,
   bindingTtlMs: 30 * 24 * 60 * 60 * 1000,
 };
 
@@ -215,12 +215,13 @@ export async function enterWithAccessKey(
     existingBinding.accessKey === row.access_key &&
     existingBinding.keywordKey === row.keyword_key;
 
-  // 进行中：已抽号码仅对原绑定会话可见；完成后任意正确口令可看本人号码与完整榜
-  const alreadyBoundElsewhere =
-    !completed && row.number != null && !!row.claim_binding && !bindingMatches;
+  // 进行中：号码仅对已绑定会话可见；未抽完绝不返回 board
+  const reservedElsewhere =
+    !completed && !!row.claim_binding && !bindingMatches;
 
-  const canSeeOwnNumber =
-    completed || row.number == null || bindingMatches || !row.claim_binding;
+  const canSeeOwnNumber = completed
+    ? true
+    : bindingMatches && row.number != null;
 
   return {
     label: row.keyword_label,
@@ -228,15 +229,56 @@ export async function enterWithAccessKey(
     keywordKey: row.keyword_key,
     number: canSeeOwnNumber ? row.number : null,
     drawn: row.number != null,
-    boundElsewhere: alreadyBoundElsewhere,
+    boundElsewhere: reservedElsewhere && row.number != null,
+    reservedElsewhere: reservedElsewhere && row.number == null,
     size: draw.size,
     drawnCount,
     remaining: draw.size - drawnCount,
     completed,
     complete: completed,
     board: completed ? boardFromKeywords(keywords) : [],
-    canClaim: !completed && row.number == null,
+    canClaim: !completed && row.number == null && (!row.claim_binding || bindingMatches),
   };
+}
+
+/** 进入时预占口令：绑定到当前会话，防止他人再用同一口令代抽 */
+export async function reserveAccessKey(
+  code: string,
+  accessKeyRaw: string,
+  binding: { accessKey: string; keywordKey: string; bindingId: string },
+): Promise<void> {
+  const accessKey = accessKeyRaw.trim();
+  if (!accessKey) throw new Error("invalid_keyword");
+  if (binding.accessKey !== accessKey) throw new Error("binding_mismatch");
+
+  await withTransaction(async (query) => {
+    const draws = await query<DrawRow>("select * from draws where code = $1 for update", [code]);
+    const draw = draws[0];
+    if (!draw) throw new Error("not_found");
+    if (asBool(draw.completed)) return;
+
+    const rows = await query<KeywordRow>(
+      "select * from draw_keywords where draw_id = $1 and access_key = $2 limit 1",
+      [draw.id, accessKey],
+    );
+    const row = rows[0];
+    if (!row) throw new Error("keyword_not_found");
+    if (row.keyword_key !== binding.keywordKey) throw new Error("binding_mismatch");
+
+    const bindingHash = hashBinding(binding.bindingId);
+    if (row.claim_binding && row.claim_binding !== bindingHash) {
+      if (row.number != null) throw new Error("bound_elsewhere");
+      throw new Error("reserved_elsewhere");
+    }
+    if (!row.claim_binding) {
+      await query(
+        `update draw_keywords
+         set claim_binding = $1
+         where draw_id = $2 and access_key = $3 and claim_binding is null`,
+        [bindingHash, draw.id, accessKey],
+      );
+    }
+  });
 }
 
 export async function claimNumber(
