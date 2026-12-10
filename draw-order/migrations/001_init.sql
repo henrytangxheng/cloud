@@ -1,7 +1,7 @@
 create table if not exists draws (
   id text primary key,
   code text not null unique,
-  size int not null check (size >= 2 and size <= 200),
+  size int not null check (size >= 2 and size <= 80),
   host_token text not null,
   completed boolean not null default false,
   created_at timestamptz not null default now()
@@ -14,6 +14,8 @@ create table if not exists draw_keywords (
   sort_order int not null default 0,
   number int,
   drawn_at timestamptz,
+  access_key text not null default '',
+  claim_binding text,
   primary key (draw_id, keyword_key)
 );
 

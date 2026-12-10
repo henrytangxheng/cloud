@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ code: string }> };
 
-/** 公开进度接口：永不返回结果榜（含他人关键字） */
+/** 公开进度：永不返回结果榜或抽签口令 */
 export async function GET(_request: Request, ctx: Ctx) {
   const headers = { "cache-control": "private, no-store" };
   const { code } = await ctx.params;
@@ -13,6 +13,5 @@ export async function GET(_request: Request, ctx: Ctx) {
   if (!draw) {
     return NextResponse.json({ error: "not_found" }, { status: 404, headers });
   }
-  const view = await buildPublicView(draw);
-  return NextResponse.json(view, { headers });
+  return NextResponse.json(await buildPublicView(draw), { headers });
 }

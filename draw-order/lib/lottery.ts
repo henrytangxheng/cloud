@@ -1,11 +1,7 @@
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { sql, withTransaction } from "./db";
 import { randomId, randomToken } from "./ids";
-import {
-  isValidKeyword,
-  normalizeKeyword,
-  parseKeywordList,
-} from "./keyword";
+import { parseKeywordList } from "./keyword";
 
 export type DrawRow = {
   id: string;
@@ -23,14 +19,27 @@ export type KeywordRow = {
   sort_order: number;
   number: number | null;
   drawn_at: string | Date | null;
+  access_key: string;
+  claim_binding: string | null;
 };
 
 export type KeywordStatus = {
   keyword: string;
   key: string;
+  accessKey: string;
   number: number | null;
   drawnAt: string | null;
   drawn: boolean;
+};
+
+export const LIMITS = {
+  minKeywords: 2,
+  maxKeywords: 80,
+  createPerHour: 5,
+  failWindowMs: 15 * 60 * 1000,
+  maxFails: 8,
+  lockMs: 30 * 60 * 1000,
+  bindingTtlMs: 30 * 24 * 60 * 60 * 1000,
 };
 
 function toIso(value: string | Date | null | undefined): string | null {
@@ -42,10 +51,11 @@ function asBool(value: unknown): boolean {
   return value === true || value === "t" || value === 1;
 }
 
-function mapKeyword(row: KeywordRow): KeywordStatus {
+function mapKeyword(row: KeywordRow, includeAccessKey: boolean): KeywordStatus {
   return {
     keyword: row.keyword_label,
     key: row.keyword_key,
+    accessKey: includeAccessKey ? row.access_key : "",
     number: row.number,
     drawnAt: toIso(row.drawn_at),
     drawn: row.number != null,
@@ -56,21 +66,31 @@ function allDrawn(keywords: KeywordRow[]): boolean {
   return keywords.length > 0 && keywords.every((k) => k.number != null);
 }
 
-/** 已完成 = 发起人标记完成，或全部关键字已抽完 */
 export function isEffectivelyCompleted(draw: DrawRow, keywords: KeywordRow[]): boolean {
   return asBool(draw.completed) || allDrawn(keywords);
 }
 
+function hashBinding(raw: string): string {
+  return createHash("sha256").update(raw).digest("hex");
+}
+
 export async function createDraw(input: {
   keywords: string[] | string;
-}): Promise<{ code: string; hostToken: string; size: number }> {
+}): Promise<{
+  code: string;
+  hostToken: string;
+  size: number;
+  distribution: Array<{ label: string; accessKey: string }>;
+}> {
   const parsed = parseKeywordList(input.keywords);
   if (!parsed.ok) throw new Error(`keywords_${parsed.error}`);
+  if (parsed.items.length > LIMITS.maxKeywords) throw new Error("keywords_too_many");
 
   const id = randomId();
   const code = randomToken(8);
   const hostToken = randomToken(24);
   const size = parsed.items.length;
+  const distribution: Array<{ label: string; accessKey: string }> = [];
 
   await withTransaction(async (query) => {
     await query(
@@ -80,18 +100,22 @@ export async function createDraw(input: {
     );
     for (let i = 0; i < parsed.items.length; i += 1) {
       const item = parsed.items[i]!;
+      const accessKey = randomToken(10);
+      distribution.push({ label: item.label, accessKey });
       await query(
-        `insert into draw_keywords (draw_id, keyword_key, keyword_label, sort_order)
-         values ($1, $2, $3, $4)`,
-        [id, item.key, item.label, i],
+        `insert into draw_keywords
+           (draw_id, keyword_key, keyword_label, sort_order, access_key, claim_binding)
+         values ($1, $2, $3, $4, $5, null)`,
+        [id, item.key, item.label, i, accessKey],
       );
     }
   });
 
-  return { code, hostToken, size };
+  return { code, hostToken, size, distribution };
 }
 
 export async function getDrawByCode(code: string): Promise<DrawRow | null> {
+  if (!/^[A-Za-z0-9]{6,16}$/.test(code)) return null;
   const rows = await sql<DrawRow>("select * from draws where code = $1 limit 1", [code]);
   const row = rows[0];
   if (!row) return null;
@@ -109,7 +133,7 @@ export function isHostForDraw(draw: DrawRow, hostToken: string | null | undefine
   return !!hostToken && hostToken === draw.host_token;
 }
 
-/** 公开进度：永不返回他人结果榜 */
+/** 公开进度：永不返回结果榜或口令 */
 export async function buildPublicView(draw: DrawRow) {
   const keywords = await listKeywords(draw.id);
   const drawnCount = keywords.filter((k) => k.number != null).length;
@@ -126,7 +150,7 @@ export async function buildPublicView(draw: DrawRow) {
 
 export async function buildManageView(draw: DrawRow) {
   const keywords = await listKeywords(draw.id);
-  const statuses = keywords.map(mapKeyword);
+  const statuses = keywords.map((k) => mapKeyword(k, true));
   const drawn = statuses.filter((k) => k.drawn).sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
   const pending = statuses.filter((k) => !k.drawn);
   const completed = isEffectivelyCompleted(draw, keywords);
@@ -143,54 +167,86 @@ export async function buildManageView(draw: DrawRow) {
     drawn,
     pending,
     board: drawn,
-    keywordListText: keywords.map((k) => k.keyword_label).join("\n"),
+    keywordListText: keywords.map((k) => `${k.keyword_label}\t${k.access_key}`).join("\n"),
+    distributionText: keywords
+      .map((k) => `${k.keyword_label} 抽签口令：${k.access_key}`)
+      .join("\n"),
   };
 }
 
 function boardFromKeywords(keywords: KeywordRow[]) {
   return keywords
     .filter((k) => k.number != null)
-    .map(mapKeyword)
+    .map((k) => mapKeyword(k, false))
     .sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
 }
 
+function findByAccessKey(keywords: KeywordRow[], accessKeyRaw: string): KeywordRow | undefined {
+  const key = accessKeyRaw.trim();
+  if (!key || key.length > 40) return undefined;
+  return keywords.find((k) => k.access_key === key);
+}
+
 /**
- * 校验预设关键字后进入。
- * 未完成：只返回自己的号码（若有）+ 进度，board 为空。
- * 已完成：返回完整结果榜。
+ * 用抽签口令进入并绑定会话。
+ * 进行中：只返回本人号码（若已抽），绝不返回他人结果。
+ * 已完成：本人绑定后可看完整榜。
  */
-export async function enterWithKeyword(code: string, keywordRaw: string) {
-  if (!isValidKeyword(keywordRaw)) throw new Error("invalid_keyword");
+export async function enterWithAccessKey(
+  code: string,
+  accessKeyRaw: string,
+  existingBinding: { accessKey: string; keywordKey: string } | null,
+) {
   const draw = await getDrawByCode(code);
   if (!draw) throw new Error("not_found");
 
-  const key = normalizeKeyword(keywordRaw);
+  const accessKey = accessKeyRaw.trim();
+  if (!accessKey) throw new Error("invalid_keyword");
+
   const keywords = await listKeywords(draw.id);
-  const row = keywords.find((k) => k.keyword_key === key);
+  const row = findByAccessKey(keywords, accessKey);
   if (!row) throw new Error("keyword_not_found");
 
   const drawnCount = keywords.filter((k) => k.number != null).length;
   const completed = isEffectivelyCompleted(draw, keywords);
 
+  const bindingMatches =
+    !!existingBinding &&
+    existingBinding.accessKey === row.access_key &&
+    existingBinding.keywordKey === row.keyword_key;
+
+  // 进行中：已抽号码仅对原绑定会话可见；完成后任意正确口令可看本人号码与完整榜
+  const alreadyBoundElsewhere =
+    !completed && row.number != null && !!row.claim_binding && !bindingMatches;
+
+  const canSeeOwnNumber =
+    completed || row.number == null || bindingMatches || !row.claim_binding;
+
   return {
-    keyword: row.keyword_label,
-    number: row.number,
+    label: row.keyword_label,
+    accessKey: row.access_key,
+    keywordKey: row.keyword_key,
+    number: canSeeOwnNumber ? row.number : null,
     drawn: row.number != null,
-    drawnAt: toIso(row.drawn_at),
+    boundElsewhere: alreadyBoundElsewhere,
     size: draw.size,
     drawnCount,
     remaining: draw.size - drawnCount,
     completed,
     complete: completed,
-    // 未完成绝不返回他人结果
     board: completed ? boardFromKeywords(keywords) : [],
     canClaim: !completed && row.number == null,
   };
 }
 
-export async function claimNumber(code: string, keywordRaw: string) {
-  if (!isValidKeyword(keywordRaw)) throw new Error("invalid_keyword");
-  const key = normalizeKeyword(keywordRaw);
+export async function claimNumber(
+  code: string,
+  accessKeyRaw: string,
+  binding: { accessKey: string; keywordKey: string; bindingId: string },
+) {
+  const accessKey = accessKeyRaw.trim();
+  if (!accessKey) throw new Error("invalid_keyword");
+  if (binding.accessKey !== accessKey) throw new Error("binding_mismatch");
 
   return withTransaction(async (query) => {
     const draws = await query<DrawRow>("select * from draws where code = $1 for update", [code]);
@@ -202,14 +258,19 @@ export async function claimNumber(code: string, keywordRaw: string) {
       [draw.id],
     );
 
-    // 已完成（手动或全部抽完）禁止新抽取
-    if (isEffectivelyCompleted({ ...draw, completed: asBool(draw.completed) }, keywords)) {
-      const mine = keywords.find((k) => k.keyword_key === key);
-      if (!mine) throw new Error("keyword_not_found");
-      if (mine.number != null) {
+    const completed = isEffectivelyCompleted(
+      { ...draw, completed: asBool(draw.completed) },
+      keywords,
+    );
+    const row = findByAccessKey(keywords, accessKey);
+    if (!row) throw new Error("keyword_not_found");
+    if (row.keyword_key !== binding.keywordKey) throw new Error("binding_mismatch");
+
+    if (completed) {
+      if (row.number != null) {
         return {
-          number: mine.number,
-          keyword: mine.keyword_label,
+          number: row.number,
+          label: row.keyword_label,
           created: false,
           completed: true,
           board: boardFromKeywords(keywords),
@@ -218,16 +279,22 @@ export async function claimNumber(code: string, keywordRaw: string) {
       throw new Error("completed");
     }
 
-    const row = keywords.find((k) => k.keyword_key === key);
-    if (!row) throw new Error("keyword_not_found");
     if (row.number != null) {
+      // 已抽：仅原绑定会话可查看号码
+      if (row.claim_binding && row.claim_binding !== hashBinding(binding.bindingId)) {
+        throw new Error("bound_elsewhere");
+      }
       return {
         number: row.number,
-        keyword: row.keyword_label,
+        label: row.keyword_label,
         created: false,
         completed: false,
         board: [],
       };
+    }
+
+    if (row.claim_binding && row.claim_binding !== hashBinding(binding.bindingId)) {
+      throw new Error("bound_elsewhere");
     }
 
     const used = new Set(
@@ -240,18 +307,20 @@ export async function claimNumber(code: string, keywordRaw: string) {
     if (available.length === 0) throw new Error("draws_full");
 
     const pick = available[randomInt(available.length)]!;
+    const bindingHash = hashBinding(binding.bindingId);
+
     await query(
       `update draw_keywords
-       set number = $1, drawn_at = now()
-       where draw_id = $2 and keyword_key = $3 and number is null`,
-      [pick, draw.id, key],
+       set number = $1, drawn_at = now(), claim_binding = $2
+       where draw_id = $3 and access_key = $4 and number is null`,
+      [pick, bindingHash, draw.id, accessKey],
     );
 
     const refreshed = await query<KeywordRow>(
       "select * from draw_keywords where draw_id = $1 order by sort_order asc",
       [draw.id],
     );
-    const mine = refreshed.find((k) => k.keyword_key === key);
+    const mine = refreshed.find((k) => k.access_key === accessKey);
     if (!mine?.number) throw new Error("claim_conflict");
 
     const completedNow = allDrawn(refreshed);
@@ -261,39 +330,38 @@ export async function claimNumber(code: string, keywordRaw: string) {
 
     return {
       number: mine.number,
-      keyword: mine.keyword_label,
+      label: mine.keyword_label,
       created: true,
       completed: completedNow,
-      // 仅在完成后返回完整榜
       board: completedNow ? boardFromKeywords(refreshed) : [],
     };
   });
 }
 
-export async function resetKeyword(code: string, hostToken: string, keywordRaw: string) {
+export async function resetKeyword(code: string, hostToken: string, keywordOrAccess: string) {
   const draw = await requireHost(code, hostToken);
   if (asBool(draw.completed)) throw new Error("completed");
-  if (!isValidKeyword(keywordRaw)) throw new Error("invalid_keyword");
-  const key = normalizeKeyword(keywordRaw);
+  const raw = keywordOrAccess.trim();
+  if (!raw) throw new Error("invalid_keyword");
 
-  const rows = await sql<KeywordRow>(
-    "select * from draw_keywords where draw_id = $1 and keyword_key = $2 limit 1",
-    [draw.id, key],
-  );
-  if (!rows[0]) throw new Error("keyword_not_found");
+  const keywords = await listKeywords(draw.id);
+  const row =
+    keywords.find((k) => k.access_key === raw) ||
+    keywords.find((k) => k.keyword_label === raw) ||
+    keywords.find((k) => k.keyword_key === raw.toLowerCase());
+  if (!row) throw new Error("keyword_not_found");
 
   await sql(
     `update draw_keywords
-     set number = null, drawn_at = null
+     set number = null, drawn_at = null, claim_binding = null
      where draw_id = $1 and keyword_key = $2`,
-    [draw.id, key],
+    [draw.id, row.keyword_key],
   );
 
   const fresh = await getDrawByCode(code);
   return buildManageView(fresh!);
 }
 
-/** 发起人标记完成：之后禁止新抽，参与者可见完整榜 */
 export async function markCompleted(code: string, hostToken: string) {
   await requireHost(code, hostToken);
   await sql("update draws set completed = true where code = $1", [code]);
@@ -316,3 +384,5 @@ async function requireHost(code: string, hostToken: string): Promise<DrawRow> {
   if (!isHostForDraw(draw, hostToken)) throw new Error("forbidden");
   return draw;
 }
+
+export { hashBinding };

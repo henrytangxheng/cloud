@@ -7,8 +7,8 @@ import { AvatarMark, Toast } from "./ui";
 type KeywordStatus = {
   keyword: string;
   key: string;
+  accessKey: string;
   number: number | null;
-  drawnAt: string | null;
   drawn: boolean;
 };
 
@@ -18,28 +18,40 @@ type ManageView = {
   drawnCount: number;
   remaining: number;
   completed: boolean;
-  markedCompleted: boolean;
-  keywords: KeywordStatus[];
   drawn: KeywordStatus[];
   pending: KeywordStatus[];
-  keywordListText: string;
+  distributionText: string;
 };
 
-export default function ManagePanel({ code, hostToken }: { code: string; hostToken: string }) {
+export default function ManagePanel({ code }: { code: string }) {
   const [view, setView] = useState<ManageView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [needUnlock, setNeedUnlock] = useState(false);
+  const [tokenInput, setTokenInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
 
-  const tokenQuery = `?t=${encodeURIComponent(hostToken)}`;
+  const hostHeaders = useCallback((): HeadersInit => {
+    const headers: Record<string, string> = {};
+    try {
+      const t = sessionStorage.getItem(`draw_host_${code}`);
+      if (t) headers["x-draw-host-token"] = t;
+    } catch {
+      /* ignore */
+    }
+    return headers;
+  }, [code]);
 
   const refresh = useCallback(async () => {
-    const res = await fetch(`/api/draws/${encodeURIComponent(code)}/manage${tokenQuery}`, {
+    const res = await fetch(`/api/draws/${encodeURIComponent(code)}/manage`, {
       cache: "no-store",
+      headers: hostHeaders(),
     });
     if (res.status === 403) {
-      setError("管理令牌无效，无法进入管理页");
+      setNeedUnlock(true);
+      setView(null);
+      setError(null);
       return null;
     }
     if (res.status === 404) {
@@ -52,9 +64,10 @@ export default function ManagePanel({ code, hostToken }: { code: string; hostTok
     }
     const json = (await res.json()) as ManageView;
     setView(json);
+    setNeedUnlock(false);
     setError(null);
     return json;
-  }, [code, tokenQuery]);
+  }, [code, hostHeaders]);
 
   useEffect(() => {
     void refresh();
@@ -78,23 +91,54 @@ export default function ManagePanel({ code, hostToken }: { code: string; hostTok
     }
   }
 
-  async function act(action: string, keyword?: string) {
+  async function unlock() {
+    const token = tokenInput.trim();
+    if (!token) {
+      showToast("请粘贴管理令牌");
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch(`/api/draws/${encodeURIComponent(code)}/manage`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action, t: hostToken, keyword }),
+        body: JSON.stringify({ action: "unlock", hostToken: token }),
+      });
+      const json = (await res.json()) as ManageView & { error?: string };
+      if (!res.ok) {
+        showToast("令牌无效");
+        return;
+      }
+      try {
+        sessionStorage.setItem(`draw_host_${code}`, token);
+      } catch {
+        /* ignore */
+      }
+      setView(json);
+      setNeedUnlock(false);
+      showToast("管理页已解锁");
+    } catch {
+      showToast("网络异常");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function act(action: string, keyword?: string) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/draws/${encodeURIComponent(code)}/manage`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...hostHeaders(),
+        },
+        body: JSON.stringify({ action, keyword }),
       });
       const json = (await res.json()) as ManageView & { deleted?: boolean; error?: string };
       if (!res.ok) {
-        showToast(
-          json.error === "forbidden"
-            ? "令牌无效"
-            : json.error === "completed"
-              ? "已完成后不能重置"
-              : "操作失败",
-        );
+        showToast(json.error === "forbidden" ? "令牌无效" : "操作失败");
+        if (json.error === "forbidden") setNeedUnlock(true);
         return;
       }
       if (json.deleted) {
@@ -136,6 +180,34 @@ export default function ManagePanel({ code, hostToken }: { code: string; hostTok
     );
   }
 
+  if (needUnlock) {
+    return (
+      <main className="app-shell">
+        <h1 className="brand">抽签管理</h1>
+        <p className="lead">请粘贴创建时保存的管理令牌（不会出现在链接里）。</p>
+        <section className="panel">
+          <label className="field-label" htmlFor="token">
+            管理令牌
+          </label>
+          <input
+            id="token"
+            className="field"
+            value={tokenInput}
+            onChange={(e) => setTokenInput(e.target.value)}
+            placeholder="粘贴管理令牌"
+            autoComplete="off"
+          />
+          <div className="cta-wrap in-panel">
+            <button type="button" className="cta" disabled={busy || !tokenInput.trim()} onClick={unlock}>
+              解锁管理页
+            </button>
+          </div>
+        </section>
+        <Toast message={toast} />
+      </main>
+    );
+  }
+
   if (!view) {
     return (
       <main className="app-shell">
@@ -146,7 +218,6 @@ export default function ManagePanel({ code, hostToken }: { code: string; hostTok
   }
 
   const shareUrl = absolute(`/d/${view.code}`);
-  const manageUrl = absolute(`/d/${view.code}/manage${tokenQuery}`);
 
   return (
     <main className="app-shell">
@@ -166,19 +237,11 @@ export default function ManagePanel({ code, hostToken }: { code: string; hostTok
           <button
             type="button"
             className="secondary"
-            onClick={() => copy(view.keywordListText, "已复制关键字清单")}
+            onClick={() => copy(view.distributionText, "已复制分发清单")}
           >
-            复制关键字
+            复制分发清单
           </button>
         </div>
-        <button
-          type="button"
-          className="secondary full"
-          style={{ marginTop: 10 }}
-          onClick={() => copy(manageUrl, "已复制管理链接")}
-        >
-          复制管理链接
-        </button>
       </section>
 
       <section className="panel">
@@ -204,7 +267,7 @@ export default function ManagePanel({ code, hostToken }: { code: string; hostTok
                     disabled={busy || view.completed}
                     onClick={() => {
                       if (window.confirm(`重置「${e.keyword}」的号码？`)) {
-                        void act("reset", e.keyword);
+                        void act("reset", e.accessKey || e.keyword);
                       }
                     }}
                   >
@@ -218,7 +281,7 @@ export default function ManagePanel({ code, hostToken }: { code: string; hostTok
       </section>
 
       <section className="panel">
-        <div className="panel-title">未抽关键字（{view.pending.length}）</div>
+        <div className="panel-title">未抽（{view.pending.length}）</div>
         {view.pending.length === 0 ? (
           <p className="empty">全部已抽完</p>
         ) : (
@@ -243,7 +306,7 @@ export default function ManagePanel({ code, hostToken }: { code: string; hostTok
               if (
                 window.confirm(
                   view.pending.length > 0
-                    ? "仍有未抽关键字。完成后将禁止继续抽签，并向参与者公开完整结果榜。确定？"
+                    ? "仍有未抽人员。完成后将禁止继续抽签并公开结果榜。确定？"
                     : "确认完成本场抽签并公开结果榜？",
                 )
               ) {

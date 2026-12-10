@@ -40,6 +40,6 @@ export function parseKeywordList(rawLines: string[] | string): ParsedKeywords {
   }
 
   if (items.length < 2) return { ok: false, error: "too_few" };
-  if (items.length > 200) return { ok: false, error: "too_many" };
+  if (items.length > 80) return { ok: false, error: "too_many" };
   return { ok: true, items };
 }

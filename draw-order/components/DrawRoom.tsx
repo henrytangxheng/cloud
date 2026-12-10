@@ -4,11 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AvatarMark, Toast } from "./ui";
 
-type BoardItem = {
-  keyword: string;
-  number: number | null;
-};
-
+type BoardItem = { keyword: string; number: number | null };
 type PublicView = {
   code: string;
   size: number;
@@ -16,7 +12,6 @@ type PublicView = {
   remaining: number;
   completed: boolean;
 };
-
 type Phase = "gate" | "ready" | "done";
 
 export default function DrawRoom({ code }: { code: string }) {
@@ -24,7 +19,7 @@ export default function DrawRoom({ code }: { code: string }) {
   const [error, setError] = useState<string | null>(null);
   const [keywordInput, setKeywordInput] = useState("");
   const [keywordError, setKeywordError] = useState<string | null>(null);
-  const [activeKeyword, setActiveKeyword] = useState<string | null>(null);
+  const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const [myNumber, setMyNumber] = useState<number | null>(null);
   const [board, setBoard] = useState<BoardItem[]>([]);
   const [completed, setCompleted] = useState(false);
@@ -57,8 +52,8 @@ export default function DrawRoom({ code }: { code: string }) {
   }
 
   function validateLocal(raw: string): string | null {
-    if (!raw.trim()) return "请输入发起人发给你的关键字";
-    if (raw.trim().length > 40) return "关键字最长 40 字";
+    if (!raw.trim()) return "请输入发起人发给你的抽签口令";
+    if (raw.trim().length > 40) return "口令过长";
     return null;
   }
 
@@ -72,31 +67,40 @@ export default function DrawRoom({ code }: { code: string }) {
       const res = await fetch(`/api/draws/${encodeURIComponent(code)}/enter`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ keyword: keywordInput }),
+        body: JSON.stringify({ accessKey: keywordInput }),
       });
       const json = (await res.json()) as {
         error?: string;
-        keyword?: string;
+        label?: string;
         number?: number | null;
         drawn?: boolean;
         completed?: boolean;
         board?: BoardItem[];
         canClaim?: boolean;
+        boundElsewhere?: boolean;
       };
       if (!res.ok) {
         const map: Record<string, string> = {
-          invalid_keyword: "请输入有效关键字",
-          keyword_not_found: "关键字不在本场预设名单中",
+          invalid_keyword: "请输入有效抽签口令",
+          keyword_not_found: "口令不正确或不在本场名单",
+          rate_limited: "尝试过多，请稍后再试",
           not_found: "抽签不存在",
         };
         setKeywordError(map[json.error || ""] || "进入失败");
         return;
       }
 
-      setActiveKeyword(json.keyword || keywordInput.trim());
+      setActiveLabel(json.label || null);
       setCompleted(!!json.completed);
       setBoard(json.completed ? json.board || [] : []);
       await refresh();
+
+      if (json.boundElsewhere) {
+        setMyNumber(null);
+        setPhase("done");
+        showToast("该口令已在其他设备抽取，完成后可查看结果");
+        return;
+      }
 
       if (json.drawn && json.number != null) {
         setMyNumber(json.number);
@@ -104,7 +108,7 @@ export default function DrawRoom({ code }: { code: string }) {
       } else if (json.completed) {
         setMyNumber(null);
         setPhase("done");
-        showToast("本场已结束，未能抽号");
+        showToast("本场已结束");
       } else {
         setMyNumber(null);
         setPhase("ready");
@@ -117,12 +121,6 @@ export default function DrawRoom({ code }: { code: string }) {
   }
 
   async function claim() {
-    if (!activeKeyword?.trim()) {
-      setPhase("gate");
-      setKeywordError("请先输入关键字");
-      return;
-    }
-
     setShuffling(true);
     setBusy(true);
     try {
@@ -130,33 +128,33 @@ export default function DrawRoom({ code }: { code: string }) {
       const res = await fetch(`/api/draws/${encodeURIComponent(code)}/claim`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ keyword: activeKeyword }),
+        body: JSON.stringify({ accessKey: keywordInput.trim() }),
       });
       const json = (await res.json()) as {
         error?: string;
         number?: number;
-        keyword?: string;
+        label?: string;
         created?: boolean;
         completed?: boolean;
         board?: BoardItem[];
       };
       if (!res.ok) {
         const map: Record<string, string> = {
-          invalid_keyword: "请输入有效关键字",
-          keyword_not_found: "关键字不在本场预设名单中",
+          binding_required: "请先输入口令进入",
+          binding_mismatch: "会话与口令不匹配，请重新进入",
+          bound_elsewhere: "该口令已在其他设备抽取",
           completed: "本场已完成，不能再抽",
-          draws_full: "名额已抽完",
+          rate_limited: "尝试过多，请稍后再试",
         };
         showToast(map[json.error || ""] || "抽签失败");
-        if (json.error === "invalid_keyword" || json.error === "keyword_not_found") {
+        if (json.error === "binding_required" || json.error === "binding_mismatch") {
           setPhase("gate");
-          setKeywordError(map[json.error]);
         }
         await refresh();
         return;
       }
       setMyNumber(json.number ?? null);
-      if (json.keyword) setActiveKeyword(json.keyword);
+      if (json.label) setActiveLabel(json.label);
       setCompleted(!!json.completed);
       setBoard(json.completed ? json.board || [] : []);
       setPhase("done");
@@ -204,14 +202,14 @@ export default function DrawRoom({ code }: { code: string }) {
       {phase === "gate" && (
         <section className="panel">
           <label className="field-label" htmlFor="keyword">
-            输入你的关键字
+            输入抽签口令
           </label>
           <input
             id="keyword"
             className="field"
             type="text"
             autoComplete="off"
-            placeholder="发起人发给你的姓名/工号"
+            placeholder="发起人私下发给你的口令"
             value={keywordInput}
             maxLength={40}
             onChange={(e) => {
@@ -226,7 +224,7 @@ export default function DrawRoom({ code }: { code: string }) {
             }}
           />
           {keywordError && <p className="field-error">{keywordError}</p>}
-          <p className="hint">必须使用发起人预设名单中的关键字；空关键字无法进入。</p>
+          <p className="hint">口令不能为空。错误尝试过多将被临时锁定。</p>
           <div className="cta-wrap in-panel">
             <button
               type="button"
@@ -240,12 +238,12 @@ export default function DrawRoom({ code }: { code: string }) {
         </section>
       )}
 
-      {phase === "ready" && activeKeyword && (
+      {phase === "ready" && (
         <section className="panel highlight">
-          <div className="panel-title">当前关键字</div>
-          <p className="keyword-pill">{activeKeyword}</p>
+          <div className="panel-title">当前参与人</div>
+          <p className="keyword-pill">{activeLabel || "已验证"}</p>
           <button type="button" className="ghost-btn" onClick={() => setPhase("gate")}>
-            更换关键字
+            更换口令
           </button>
           <div className="cta-wrap in-panel">
             <button
@@ -264,7 +262,10 @@ export default function DrawRoom({ code }: { code: string }) {
         <section className="panel result">
           <div className="panel-title">你的号码</div>
           <div className="big-number">{myNumber}</div>
-          <p className="hint">关键字「{activeKeyword}」· 已锁定，不能重抽</p>
+          <p className="hint">
+            {activeLabel ? `「${activeLabel}」· ` : ""}
+            已锁定，不能重抽
+          </p>
         </section>
       )}
 
@@ -286,7 +287,7 @@ export default function DrawRoom({ code }: { code: string }) {
       {phase !== "gate" && !(completed || summary.completed) && (
         <section className="panel">
           <div className="panel-title">进度</div>
-          <p className="hint">抽签进行中，暂不公开他人结果。全部抽完或发起人完成后，结果榜才会揭晓。</p>
+          <p className="hint">进行中不公开他人结果。全部抽完或发起人完成后才会揭晓完整榜。</p>
           <button type="button" className="ghost-btn" onClick={() => void refresh()}>
             刷新进度
           </button>

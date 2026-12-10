@@ -1,23 +1,27 @@
 import { NextResponse } from "next/server";
-import { createDraw } from "@/lib/lottery";
+import { getClientIp } from "@/lib/client-ip";
+import { LIMITS, createDraw } from "@/lib/lottery";
+import { assertCreateQuota } from "@/lib/rate-limit";
+import { hostCookieName, sealHostProof } from "@/lib/tokens";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   const headers = { "cache-control": "private, no-store" };
+  const ip = getClientIp(request);
 
   let keywords: string[] | string = [];
   try {
-    const body = (await request.json()) as {
-      keywords?: unknown;
-      text?: unknown;
-    };
+    const body = (await request.json()) as { keywords?: unknown; text?: unknown };
     if (Array.isArray(body.keywords)) {
-      keywords = body.keywords.map((k) => String(k));
+      if (body.keywords.length > LIMITS.maxKeywords) {
+        return NextResponse.json({ error: "keywords_too_many" }, { status: 400, headers });
+      }
+      keywords = body.keywords.map((k) => String(k).slice(0, 40));
     } else if (typeof body.keywords === "string") {
-      keywords = body.keywords;
+      keywords = body.keywords.slice(0, 20_000);
     } else if (typeof body.text === "string") {
-      keywords = body.text;
+      keywords = body.text.slice(0, 20_000);
     } else {
       return NextResponse.json({ error: "invalid_body" }, { status: 400, headers });
     }
@@ -26,19 +30,39 @@ export async function POST(request: Request) {
   }
 
   try {
+    await assertCreateQuota(`create:${ip}`, {
+      windowMs: 60 * 60 * 1000,
+      maxCreates: LIMITS.createPerHour,
+    });
     const draw = await createDraw({ keywords });
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         code: draw.code,
         size: draw.size,
         path: `/d/${draw.code}`,
-        managePath: `/d/${draw.code}/manage?t=${encodeURIComponent(draw.hostToken)}`,
+        managePath: `/d/${draw.code}/manage`,
         hostToken: draw.hostToken,
+        distribution: draw.distribution,
+        distributionText: draw.distribution
+          .map((d) => `${d.label} 抽签口令：${d.accessKey}`)
+          .join("\n"),
       },
       { headers },
     );
+    // 发起人浏览器写入管理 Cookie，避免令牌长期挂在 URL
+    response.cookies.set(hostCookieName(draw.code), sealHostProof(draw.code, draw.hostToken), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "create_failed";
+    if (message === "create_quota") {
+      return NextResponse.json({ error: "create_quota" }, { status: 429, headers });
+    }
     if (message.startsWith("keywords_")) {
       return NextResponse.json({ error: message }, { status: 400, headers });
     }
