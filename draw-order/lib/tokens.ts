@@ -1,5 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { sql } from "./db";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const cache = globalThis as unknown as { drawHmacSecret?: string };
 
@@ -8,53 +7,19 @@ function b64url(input: string | Buffer): string {
 }
 
 /**
- * HMAC 签名密钥来源（按优先级）：
- * 1) 运行时环境变量 DRAW_TOKEN_SECRET（部署密钥，不入库、不入源码）
- * 2) 数据库 app_kv 中已持久化的随机值
- * 3) 首次启动时用 CSPRNG 生成并写入数据库
- *
- * 源码中不得出现任何字面量回退密钥；若数据库不可用则拒绝签发。
+ * 仅使用部署时注入的 DRAW_TOKEN_SECRET。
+ * 未配置或过短则拒绝签发，源码不含任何备用密钥。
  */
 export async function getSigningSecret(): Promise<string> {
-  const fromEnv = process.env.DRAW_TOKEN_SECRET?.trim();
-  if (fromEnv && fromEnv.length >= 16) {
-    cache.drawHmacSecret = fromEnv;
-    return fromEnv;
-  }
   if (cache.drawHmacSecret) return cache.drawHmacSecret;
 
-  try {
-    const existing = await sql<{ value: string }>(
-      "select value from app_kv where key = $1 limit 1",
-      ["hmac_secret"],
-    );
-    if (existing[0]?.value && existing[0].value.length >= 16) {
-      cache.drawHmacSecret = existing[0].value;
-      return existing[0].value;
-    }
-
-    const generated = randomBytes(32).toString("base64url");
-    await sql(
-      `insert into app_kv (key, value) values ($1, $2)
-       on conflict (key) do nothing`,
-      ["hmac_secret", generated],
-    );
-    const again = await sql<{ value: string }>(
-      "select value from app_kv where key = $1 limit 1",
-      ["hmac_secret"],
-    );
-    const value = again[0]?.value;
-    if (!value || value.length < 16) {
-      throw new Error("signing_secret_unavailable");
-    }
-    cache.drawHmacSecret = value;
-    return value;
-  } catch (err) {
-    if (err instanceof Error && err.message === "signing_secret_unavailable") {
-      throw err;
-    }
+  const fromEnv = process.env.DRAW_TOKEN_SECRET?.trim();
+  if (!fromEnv || fromEnv.length < 16) {
     throw new Error("signing_secret_unavailable");
   }
+
+  cache.drawHmacSecret = fromEnv;
+  return fromEnv;
 }
 
 async function sign(payload: string): Promise<string> {
