@@ -1,14 +1,7 @@
-export type PublicEntry = {
+export type KeywordStatus = {
   keyword: string;
-  number: number;
-  drawnAt: string;
-};
-
-export type DrawSummary = {
-  code: string;
-  size: number;
-  remaining: number;
-  complete: boolean;
-  isHost: boolean;
-  entries: PublicEntry[];
+  key: string;
+  number: number | null;
+  drawnAt: string | null;
+  drawn: boolean;
 };

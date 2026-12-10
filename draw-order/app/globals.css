@@ -152,6 +152,56 @@ input {
   outline: none;
 }
 
+.field.area {
+  resize: vertical;
+  min-height: 160px;
+  line-height: 1.5;
+}
+
+.mono-box.pre {
+  white-space: pre-wrap;
+}
+
+.secondary.full {
+  width: 100%;
+}
+
+.secondary.danger {
+  color: var(--danger);
+  border-color: rgba(180, 35, 24, 0.25);
+}
+
+.check-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 14px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(15, 92, 76, 0.08);
+  color: var(--teal-deep);
+  font-size: 0.86rem;
+}
+
+.row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .field:focus {
   border-color: var(--teal);
   box-shadow: 0 0 0 3px rgba(15, 92, 76, 0.12);

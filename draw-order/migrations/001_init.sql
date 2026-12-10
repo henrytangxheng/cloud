@@ -3,17 +3,22 @@ create table if not exists draws (
   code text not null unique,
   size int not null check (size >= 2 and size <= 200),
   host_token text not null,
+  completed boolean not null default false,
   created_at timestamptz not null default now()
 );
 
-create table if not exists draw_entries (
-  draw_id text not null references draws (id),
+create table if not exists draw_keywords (
+  draw_id text not null references draws (id) on delete cascade,
   keyword_key text not null,
   keyword_label text not null,
-  number int not null,
-  drawn_at timestamptz not null default now(),
-  primary key (draw_id, keyword_key),
-  unique (draw_id, number)
+  sort_order int not null default 0,
+  number int,
+  drawn_at timestamptz,
+  primary key (draw_id, keyword_key)
 );
 
-create index if not exists draw_entries_draw_id_idx on draw_entries (draw_id);
+create unique index if not exists draw_keywords_number_uidx
+  on draw_keywords (draw_id, number)
+  where number is not null;
+
+create index if not exists draw_keywords_draw_id_idx on draw_keywords (draw_id);
