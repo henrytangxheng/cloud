@@ -8,42 +8,53 @@ function b64url(input: string | Buffer): string {
 }
 
 /**
- * 签名密钥：优先环境变量；否则从数据库读取/生成随机密钥并持久化。
- * 绝不在源码中硬编码回退密钥。
+ * HMAC 签名密钥来源（按优先级）：
+ * 1) 运行时环境变量 DRAW_TOKEN_SECRET（部署密钥，不入库、不入源码）
+ * 2) 数据库 app_kv 中已持久化的随机值
+ * 3) 首次启动时用 CSPRNG 生成并写入数据库
+ *
+ * 源码中不得出现任何字面量回退密钥；若数据库不可用则拒绝签发。
  */
 export async function getSigningSecret(): Promise<string> {
   const fromEnv = process.env.DRAW_TOKEN_SECRET?.trim();
-  if (fromEnv) {
+  if (fromEnv && fromEnv.length >= 16) {
     cache.drawHmacSecret = fromEnv;
     return fromEnv;
   }
   if (cache.drawHmacSecret) return cache.drawHmacSecret;
 
-  const existing = await sql<{ value: string }>(
-    "select value from app_kv where key = $1 limit 1",
-    ["hmac_secret"],
-  );
-  if (existing[0]?.value) {
-    cache.drawHmacSecret = existing[0].value;
-    return existing[0].value;
-  }
+  try {
+    const existing = await sql<{ value: string }>(
+      "select value from app_kv where key = $1 limit 1",
+      ["hmac_secret"],
+    );
+    if (existing[0]?.value && existing[0].value.length >= 16) {
+      cache.drawHmacSecret = existing[0].value;
+      return existing[0].value;
+    }
 
-  const generated = randomBytes(32).toString("base64url");
-  await sql(
-    `insert into app_kv (key, value) values ($1, $2)
-     on conflict (key) do nothing`,
-    ["hmac_secret", generated],
-  );
-  const again = await sql<{ value: string }>(
-    "select value from app_kv where key = $1 limit 1",
-    ["hmac_secret"],
-  );
-  const value = again[0]?.value;
-  if (!value) {
+    const generated = randomBytes(32).toString("base64url");
+    await sql(
+      `insert into app_kv (key, value) values ($1, $2)
+       on conflict (key) do nothing`,
+      ["hmac_secret", generated],
+    );
+    const again = await sql<{ value: string }>(
+      "select value from app_kv where key = $1 limit 1",
+      ["hmac_secret"],
+    );
+    const value = again[0]?.value;
+    if (!value || value.length < 16) {
+      throw new Error("signing_secret_unavailable");
+    }
+    cache.drawHmacSecret = value;
+    return value;
+  } catch (err) {
+    if (err instanceof Error && err.message === "signing_secret_unavailable") {
+      throw err;
+    }
     throw new Error("signing_secret_unavailable");
   }
-  cache.drawHmacSecret = value;
-  return value;
 }
 
 async function sign(payload: string): Promise<string> {
