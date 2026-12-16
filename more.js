@@ -72,19 +72,18 @@ const TILE_FONT = '"PingFang SC","Noto Sans SC","WenQuanYi Micro Hei","Droid San
 function tileSvg(id) {
   const suit = Math.floor(id / 9);
   const n = id % 9;
-  const rim = ["#a33b32", "#1d5f99", "#1c7a45"][suit];
   const face = suit === 0 ? wanFace(n) : suit === 1 ? tongFace(n) : tiaoFace(n);
   return `<svg class="mj-face" viewBox="0 0 80 112" aria-hidden="true">
-    <rect x="2" y="2" width="76" height="108" rx="8" fill="#f6f0e2" stroke="#241c16" stroke-width="3"/>
-    <rect x="7" y="7" width="66" height="98" rx="5" fill="#fbf6ec" stroke="${rim}" stroke-width="2"/>
-    <rect x="7" y="7" width="66" height="8" rx="2" fill="${rim}" opacity="0.9"/>
+    <rect x="2" y="2" width="76" height="108" rx="7" fill="#f3ecdf" stroke="#3a2c22" stroke-width="2"/>
+    <rect x="5" y="4" width="70" height="22" rx="4" fill="#fffaf2" opacity="0.8"/>
+    <rect x="6" y="6" width="68" height="100" rx="4" fill="none" stroke="#c8b48a" stroke-width="1.2"/>
     ${face}
   </svg>`;
 }
 function wanFace(n) {
   const num = "一二三四五六七八九"[n];
-  return `<text x="40" y="62" text-anchor="middle" font-size="34" font-weight="700" fill="#1c1915" font-family='${TILE_FONT}'>${num}</text>
-    <text x="40" y="90" text-anchor="middle" font-size="22" font-weight="700" fill="#b42318" font-family='${TILE_FONT}'>万</text>`;
+  return `<text x="40" y="54" text-anchor="middle" font-size="32" font-weight="700" fill="#1a1612" font-family='${TILE_FONT}'>${num}</text>
+    <text x="40" y="86" text-anchor="middle" font-size="26" font-weight="700" fill="#c5161d" font-family='${TILE_FONT}'>万</text>`;
 }
 function tongFace(n) {
   const spots = [
@@ -152,22 +151,16 @@ function newWall() {
   }
   return wall;
 }
-function personMark(name, robe, hair) {
-  return `<div class="who"><svg class="portrait" viewBox="0 0 72 78" aria-hidden="true">
-    <path d="M16 76 L20 48 Q36 38 52 48 L56 76 Z" fill="${robe}"/>
-    <circle cx="36" cy="28" r="13" fill="#f3d2b4"/>
-    <path d="M21 26 Q24 10 36 11 Q50 10 51 27 Q44 16 36 17 Q27 16 21 26 Z" fill="${hair}"/>
-    <circle cx="31" cy="28" r="1.4" fill="#24180f"/>
-    <circle cx="41" cy="28" r="1.4" fill="#24180f"/>
-    <path d="M32 34 Q36 36 40 34" fill="none" stroke="#a45a48" stroke-width="1.2"/>
-  </svg><b>${name}</b></div>`;
+function personMark(name, file) {
+  return `<div class="who"><img class="portrait" src="art/${file}" alt=""><b>${name}</b></div>`;
 }
 function tileBackSvg() {
-  return `<svg class="back" viewBox="0 0 40 56" aria-hidden="true">
-    <rect x="1" y="1" width="38" height="54" rx="4" fill="#143832" stroke="#e2c27a" stroke-width="2"/>
-    <rect x="5" y="6" width="30" height="44" rx="2" fill="#0d2a26" stroke="#8d6a32" stroke-width="1"/>
-    <circle cx="20" cy="28" r="7" fill="none" stroke="#e2c27a" stroke-width="1.3"/>
-    <path d="M20 22 L24 28 L20 34 L16 28 Z" fill="#c4552a"/>
+  return `<svg class="back" viewBox="0 0 36 52" aria-hidden="true">
+    <rect x="1" y="1" width="34" height="50" rx="3" fill="#f3ead8" stroke="#6a4a28" stroke-width="1.3"/>
+    <rect x="3.2" y="3.2" width="29.6" height="45.6" rx="2" fill="#146b52"/>
+    <rect x="6" y="6" width="24" height="40" rx="1" fill="none" stroke="#e6c56a" stroke-width="1"/>
+    <path d="M18 12 L23 18 L18 24 L13 18 Z" fill="none" stroke="#e6c56a" stroke-width="1"/>
+    <path d="M18 24 L23 31 L18 38 L13 31 Z" fill="#d4ae58"/>
   </svg>`;
 }
 function backs(n) {
@@ -221,16 +214,16 @@ function startTable() {
         <button id="hu" type="button" ${huOk ? "" : "disabled"}>胡</button>
       </div>
       <div class="mj-wood"><div class="mj-felt-table">
-        <div class="seat-top">${personMark("对家", "#3a2a68", "#1a120e")}${backs(10)}</div>
-        <div class="seat-left">${personMark("上家", "#1f6f62", "#24160e")}${backs(6)}</div>
+        <div class="seat-top">${personMark("对家", "seat-dui.png")}${backs(10)}</div>
+        <div class="seat-left">${personMark("上家", "seat-shang.png")}${backs(5)}</div>
         <div class="center-rivers">
           <div class="disc disc-top">${miniTiles(npc.dui)}</div>
           <div class="disc disc-left">${miniTiles(npc.shang)}</div>
           <div class="disc disc-right">${miniTiles(npc.xia)}</div>
           <div class="disc disc-self" id="river"></div>
         </div>
-        <div class="seat-right">${personMark("下家", "#8a6230", "#2a1c10")}${backs(6)}</div>
-        <div class="seat-self">${personMark("自家", "#8d3a2a", "#1a120c")}
+        <div class="seat-right">${backs(5)}${personMark("下家", "seat-xia.png")}</div>
+        <div class="seat-self">${personMark("自家", "seat-self.png")}
           <div class="hand-scroll" id="hand-scroll"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
         </div>
       </div></div>
@@ -304,24 +297,30 @@ function startTable() {
     else document.getElementById("next").onclick = () => { handNo++; deal(); };
   }
 }
+function gearPoint(deg, rad) {
+  const a = deg * Math.PI / 180;
+  return `${(50 + Math.sin(a) * rad).toFixed(1)},${(50 - Math.cos(a) * rad).toFixed(1)}`;
+}
 function gearSvg(phase) {
-  const shift = phase ? 15 : 0;
+  const shift = phase ? 22.5 : 0;
   const teeth = [];
-  for (let i = 0; i < 12; i++) {
-    const mark = !phase && i === 0;
-    teeth.push(`<rect x="43.5" y="-2" width="13" height="26" rx="2" fill="${mark ? "#e10600" : "currentColor"}" stroke="#3a2410" stroke-width="1" transform="rotate(${i * 30 + shift} 50 50)"/>`);
+  for (let i = 0; i < 8; i++) {
+    const c = i * 45 + shift;
+    teeth.push(`<polygon points="${gearPoint(c - 15, 56)} ${gearPoint(c + 15, 56)} ${gearPoint(c + 9, 30)} ${gearPoint(c - 9, 30)}" fill="currentColor" stroke="#3a2612" stroke-width="0.9"/>`);
+    teeth.push(`<polygon points="${gearPoint(c - 15, 56)} ${gearPoint(c - 2, 54)} ${gearPoint(c - 9, 30)}" fill="#fff4d2" opacity="0.34"/>`);
   }
-  const red = phase
-    ? `<rect x="43.5" y="-2" width="13" height="26" rx="2" fill="#e10600" stroke="#3a2410" stroke-width="1"/>`
-    : "";
-  return `<svg class="gear-svg" viewBox="-6 -6 112 112" aria-hidden="true">
+  const bolts = [];
+  for (let i = 0; i < 8; i++) bolts.push(`<circle cx="${gearPoint(i * 45 + 22, 23).split(",")[0]}" cy="${gearPoint(i * 45 + 22, 23).split(",")[1]}" r="1.7" fill="#3a2612"/>`);
+  return `<svg class="gear-svg" viewBox="-18 -18 136 136" aria-hidden="true">
     ${teeth.join("")}
-    <circle cx="50" cy="50" r="32" fill="currentColor" stroke="#3a2410" stroke-width="2"/>
-    <circle cx="38" cy="36" r="14" fill="#f4dd9a" opacity="0.35"/>
-    <circle cx="50" cy="50" r="22" fill="none" stroke="#5c3a14" stroke-width="3"/>
-    <circle cx="50" cy="50" r="9" fill="#1a120c" stroke="#f0e2c0" stroke-width="1.6"/>
-    ${red}
-    <polygon points="50,14 40,33 60,33" fill="#e10600" stroke="#fff4dc" stroke-width="1.2"/>
+    <circle cx="50" cy="50" r="29" fill="currentColor" stroke="#3a2612" stroke-width="1.5"/>
+    <ellipse cx="40" cy="38" rx="13" ry="10" fill="#fff6d4" opacity="0.32"/>
+    <circle cx="50" cy="50" r="21" fill="none" stroke="#5c3c18" stroke-width="3.2"/>
+    ${bolts.join("")}
+    <circle cx="50" cy="50" r="8" fill="#140e0a" stroke="#f3e2bc" stroke-width="1.6"/>
+    <rect x="38" y="-8" width="24" height="30" rx="3.5" fill="#d0121c" stroke="#4a090c" stroke-width="1.2"/>
+    <polygon points="50,-2 41,12 59,12" fill="#fff8ee"/>
+    <rect x="46.5" y="11" width="7" height="8" rx="1" fill="#fff8ee"/>
   </svg>`;
 }
 function affected(len, size, i) {

@@ -73,9 +73,10 @@
   }
   #app.scene-ghost {
     background:
-      radial-gradient(circle at 50% -8%, rgba(176, 48, 62, .42), transparent 46%),
-      radial-gradient(circle at 12% 88%, rgba(64, 196, 168, .16), transparent 36%),
-      linear-gradient(180deg, #3a1848, #140816 52%, #07141c);
+      radial-gradient(circle at 8% 18%, rgba(255, 176, 72, .55), transparent 16%),
+      radial-gradient(circle at 92% 16%, rgba(255, 150, 60, .4), transparent 14%),
+      radial-gradient(circle at 50% 0%, rgba(90, 40, 70, .35), transparent 42%),
+      linear-gradient(180deg, #1a1428 0%, #12101c 38%, #0c1814 100%);
   }
   #app.scene-gear {
     background:
@@ -166,19 +167,23 @@
   }
   .mj-felt-table {
     height:100%; min-height:0; border-radius:12px; position:relative;
-    display:grid; grid-template-columns:86px minmax(0,1fr) 86px; grid-template-rows:72px minmax(0,1fr) 108px;
+    display:grid; grid-template-columns:116px minmax(0,1fr) 116px; grid-template-rows:108px minmax(0,1fr) 132px;
     background:
-      radial-gradient(circle at 50% 45%, rgba(255,220,140,.12), transparent 42%),
-      radial-gradient(circle at 50% 40%, #21745a, #0c332c 72%);
-    box-shadow:inset 0 0 36px rgba(0,0,0,.38);
+      radial-gradient(circle at 50% 46%, rgba(255,220,150,.16), transparent 46%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,.015) 0 2px, transparent 2px 14px),
+      radial-gradient(circle at 50% 42%, #1f7a58, #0b3a30 74%);
+    box-shadow:inset 0 0 40px rgba(0,0,0,.42);
   }
   .seat-top { grid-column:1 / -1; grid-row:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:4px 8px; }
   .seat-left { grid-column:1; grid-row:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
   .seat-right { grid-column:3; grid-row:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
   .seat-self { grid-column:1 / -1; grid-row:3; display:flex; align-items:flex-end; gap:6px; padding:0 8px 6px; min-width:0; }
+  .seat-left, .seat-right { flex-direction:row; }
   .who { display:flex; flex-direction:column; align-items:center; color:#f6e7c1; font-size:13px; font-weight:800; line-height:1; }
-  .who b { margin-top:1px; }
-  .portrait { width:42px; height:46px; display:block; }
+  .who b { margin-top:2px; padding:1px 6px; border-radius:4px; background:rgba(12,8,4,.5); border:1px solid rgba(226,194,122,.85); }
+  .portrait { width:78px; height:96px; object-fit:cover; object-position:center 8%; display:block; filter:drop-shadow(0 5px 6px rgba(0,0,0,.5)); pointer-events:none; }
+  .seat-top .portrait { width:62px; height:76px; }
+  .seat-self .portrait { width:64px; height:80px; }
   .seat-top .backs, .seat-self .hand-scroll { min-width:0; }
   .backs { display:flex; gap:2px; }
   .seat-left .backs, .seat-right .backs { flex-direction:column; gap:1px; }
@@ -201,15 +206,24 @@
     color:#f6e7c1; text-align:center; padding:12px;
   }
   .mj-result h2 { margin:0; font-size:28px; }
-  .gear-stage { flex:1; min-height:0; display:grid; place-items:center; padding:0 8px 8px; }
+  .gear-stage {
+    flex:1; min-height:0; display:grid; place-items:center; margin:0 10px 8px; padding:6px;
+    border-radius:16px; border:3px solid #8a6a3c;
+    background:
+      radial-gradient(circle at 8% 88%, rgba(120,80,30,.28), transparent 24%),
+      radial-gradient(circle at 92% 12%, rgba(120,80,30,.28), transparent 22%),
+      linear-gradient(180deg, #2c261e, #100e0c);
+    box-shadow:inset 0 0 36px rgba(0,0,0,.55), 0 0 0 1px #e6c98a;
+  }
   .mesh {
-    width:min(96vw, calc(100vh - 58px)); aspect-ratio:1; gap:0; padding:0;
+    width:min(96vw, calc(100vh - 70px)); aspect-ratio:1; gap:0; padding:0;
     background:transparent; border:0; box-shadow:none;
   }
   .mesh .gear {
-    width:156%; height:156%; margin:0; padding:0;
+    width:162%; height:162%; margin:0; padding:0;
     justify-self:center; align-self:center;
     background:transparent; box-shadow:none; border-radius:0;
+    filter:drop-shadow(0 3px 2px rgba(0,0,0,.45));
   }
   .mesh .gear:disabled { pointer-events:none; }
   .mesh .gear-spin { width:100%; height:100%; }
