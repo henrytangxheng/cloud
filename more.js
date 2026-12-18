@@ -158,7 +158,7 @@ function nightStreet() {
   return `<img class="night-img" src="art/night-market.jpg" alt="">`;
 }
 function wallSlots(n) {
-  const full = { top: 24, left: 12, right: 12, bottom: 16 };
+  const full = { top: 24, left: 22, right: 22, bottom: 16 };
   const cap = full.top + full.left + full.right + full.bottom;
   if (n >= cap) return full;
   const ratio = Math.max(n, 0) / cap;
@@ -252,11 +252,15 @@ function startTable() {
           </div>
         </div></div></div><div class="mj-apron"></div></div>
         <div class="plaque-row">
-          <button class="plaque" id="back" type="button">返回</button>
-          <span class="plaque">第 ${handNo}/4 副</span>
-          <span class="plaque">累计 ${score} 分</span>
-          <span class="plaque">牌墙 ${wall.length}</span>
-          <button class="plaque" id="hu" type="button" ${huOk ? "" : "disabled"}>胡</button>
+          <div class="plaque-side">
+            <button class="plaque" id="back" type="button">返回</button>
+            <span class="plaque">第 ${handNo}/4 副</span>
+          </div>
+          <div class="plaque-side">
+            <span class="plaque">累计 ${score} 分</span>
+            <span class="plaque">牌墙 ${wall.length}</span>
+            <button class="plaque" id="hu" type="button" ${huOk ? "" : "disabled"}>胡</button>
+          </div>
         </div>
       </div>
     </div>`;
@@ -327,10 +331,14 @@ function startTable() {
           ${tiles.length ? `<div class="hand-scroll">${tiles.map(t => `<div class="tile">${tileSvg(t)}</div>`).join("")}</div>` : ""}
         </div></div></div></div><div class="mj-apron"></div></div>
         <div class="plaque-row">
-          <span class="plaque">第 ${handNo}/4 副</span>
-          <span class="plaque">累计 ${score} 分</span>
-          ${done ? `<button class="plaque" id="again" type="button">再坐一回</button>` : `<button class="plaque" id="next" type="button">下一副</button>`}
-          <button class="plaque" id="back" type="button">返回</button>
+          <div class="plaque-side">
+            <span class="plaque">第 ${handNo}/4 副</span>
+            <span class="plaque">累计 ${score} 分</span>
+          </div>
+          <div class="plaque-side">
+            ${done ? `<button class="plaque" id="again" type="button">再坐一回</button>` : `<button class="plaque" id="next" type="button">下一副</button>`}
+            <button class="plaque" id="back" type="button">返回</button>
+          </div>
         </div>
       </div>
     </div>`;
