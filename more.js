@@ -151,8 +151,71 @@ function newWall() {
   }
   return wall;
 }
-function personMark(name, file) {
-  return `<div class="who"><img class="portrait" src="art/${file}" alt=""><b>${name}</b></div>`;
+function personMark(name, file, seat) {
+  return `<div class="who who-${seat}"><img class="portrait" src="art/${file}" alt=""><b>${name}</b></div>`;
+}
+function nightStreet() {
+  const roof = (x, y, w) => {
+    const h = 28;
+    const tiles = [];
+    for (let i = 0; i < 6; i++) {
+      const yy = y + 8 + i * 3.2;
+      tiles.push(`<path d="M${x + 10} ${yy} Q${x + w / 2} ${yy + 4} ${x + w - 10} ${yy}" fill="none" stroke="#6a5344" stroke-width="1"/>`);
+    }
+    return `<g>
+      <path d="M${x} ${y + h} L${x + 8} ${y + 6} Q${x + w / 2} ${y - 8} ${x + w - 8} ${y + 6} L${x + w} ${y + h} Z" fill="#2a211c" stroke="#8a7048" stroke-width="1.4"/>
+      <path d="M${x - 6} ${y + h - 2} Q${x + 10} ${y + 2} ${x + 22} ${y + h}" fill="none" stroke="#c4a36a" stroke-width="2"/>
+      <path d="M${x + w + 6} ${y + h - 2} Q${x + w - 10} ${y + 2} ${x + w - 22} ${y + h}" fill="none" stroke="#c4a36a" stroke-width="2"/>
+      ${tiles.join("")}
+    </g>`;
+  };
+  const lantern = (x, y) => `<g>
+    <line x1="${x}" y1="${y - 28}" x2="${x}" y2="${y - 8}" stroke="#6a3a1c" stroke-width="2"/>
+    <ellipse cx="${x}" cy="${y + 8}" rx="14" ry="20" fill="#d22616"/>
+    <ellipse cx="${x}" cy="${y + 2}" rx="8" ry="6" fill="#ffc27a"/>
+    <rect x="${x - 5}" y="${y + 26}" width="10" height="5" rx="1" fill="#f0d7a2"/>
+    <circle cx="${x}" cy="${y + 8}" r="34" fill="url(#mj-glow)"/>
+  </g>`;
+  return `<svg class="night-svg" viewBox="0 0 900 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="mj-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1a2038"/>
+        <stop offset="0.45" stop-color="#2a1c28"/>
+        <stop offset="1" stop-color="#140e0c"/>
+      </linearGradient>
+      <radialGradient id="mj-glow" cx="50%" cy="40%" r="50%">
+        <stop offset="0" stop-color="#ffe0b0" stop-opacity="0.9"/>
+        <stop offset="0.45" stop-color="#e25818" stop-opacity="0.45"/>
+        <stop offset="1" stop-color="#e25818" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="900" height="430" fill="url(#mj-sky)"/>
+    <g fill="#1a1418">
+      <rect x="0" y="150" width="168" height="280"/>
+      <rect x="732" y="150" width="168" height="280"/>
+    </g>
+    ${roof(8, 118, 150)}${roof(20, 168, 130)}${roof(742, 122, 146)}${roof(760, 174, 120)}
+    ${roof(250, 36, 120)}${roof(390, 28, 120)}${roof(530, 36, 120)}
+    <g fill="#e7a45a">
+      <rect x="36" y="196" width="16" height="22"/><rect x="70" y="188" width="28" height="40" rx="2"/>
+      <rect x="112" y="200" width="16" height="20"/>
+      <rect x="770" y="198" width="16" height="22"/><rect x="804" y="186" width="28" height="42" rx="2"/>
+      <rect x="848" y="202" width="16" height="20"/>
+    </g>
+    <g stroke="#6a5030" stroke-width="3" fill="none">
+      <path d="M28 230 V360 M140 230 V360 M760 230 V360 M872 230 V360"/>
+    </g>
+    ${lantern(78, 210)}${lantern(822, 214)}${lantern(300, 78)}${lantern(600, 82)}
+  </svg>`;
+}
+function wallSlots(n) {
+  const topCap = 16;
+  const sideCap = 5;
+  const show = Math.min(Math.max(n, 0), topCap + sideCap * 2);
+  const top = Math.min(topCap, show);
+  const rest = show - top;
+  const left = Math.ceil(rest / 2);
+  return { top, left, right: rest - left };
 }
 function tileBackSvg() {
   return `<svg class="back" viewBox="0 0 36 52" aria-hidden="true">
@@ -203,30 +266,37 @@ function startTable() {
   function render() {
     const full = drawn == null ? hand.slice() : hand.concat([drawn]);
     const huOk = drawn != null && canHu(full);
+    const slots = wallSlots(wall.length);
     root.innerHTML = `<div class="mj-screen">
       <div class="turn-hint">请把手机横过来</div>
-      <div class="slim-bar">
-        <button class="ghost" id="back" type="button">返回</button>
-        <span>第 ${handNo}/4 副</span>
-        <span>累计 ${score} 分</span>
-        <span>牌墙 ${wall.length}</span>
-        <span class="spacer"></span>
-        <button id="hu" type="button" ${huOk ? "" : "disabled"}>胡</button>
+      <div class="night">
+        ${nightStreet()}
+        ${personMark("对家", "seat-dui.png", "dui")}
+        ${personMark("上家", "seat-shang.png", "shang")}
+        ${personMark("下家", "seat-xia.png", "xia")}
+        ${personMark("自家", "seat-self.png", "self")}
+        <div class="mj-wood"><div class="mj-felt">
+          <div class="wall wall-top">${backs(slots.top)}</div>
+          <div class="wall wall-left">${backs(slots.left)}</div>
+          <div class="wall wall-right">${backs(slots.right)}</div>
+          <div class="center-rivers">
+            <div class="disc disc-top">${miniTiles(npc.dui)}</div>
+            <div class="disc disc-left">${miniTiles(npc.shang)}</div>
+            <div class="disc disc-right">${miniTiles(npc.xia)}</div>
+            <div class="disc disc-self" id="river"></div>
+          </div>
+          <div class="seat-hand">
+            <div class="hand-scroll" id="hand-scroll"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
+          </div>
+        </div></div>
+        <div class="plaque-row">
+          <button class="plaque" id="back" type="button">返回</button>
+          <span class="plaque">第 ${handNo}/4 副</span>
+          <span class="plaque">累计 ${score} 分</span>
+          <span class="plaque">牌墙 ${wall.length}</span>
+          <button class="plaque" id="hu" type="button" ${huOk ? "" : "disabled"}>胡</button>
+        </div>
       </div>
-      <div class="mj-wood"><div class="mj-felt-table">
-        <div class="seat-top">${personMark("对家", "seat-dui.png")}${backs(10)}</div>
-        <div class="seat-left">${personMark("上家", "seat-shang.png")}${backs(5)}</div>
-        <div class="center-rivers">
-          <div class="disc disc-top">${miniTiles(npc.dui)}</div>
-          <div class="disc disc-left">${miniTiles(npc.shang)}</div>
-          <div class="disc disc-right">${miniTiles(npc.xia)}</div>
-          <div class="disc disc-self" id="river"></div>
-        </div>
-        <div class="seat-right">${backs(5)}${personMark("下家", "seat-xia.png")}</div>
-        <div class="seat-self">${personMark("自家", "seat-self.png")}
-          <div class="hand-scroll" id="hand-scroll"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
-        </div>
-      </div></div>
     </div>`;
     document.getElementById("back").onclick = () => { location.href = location.pathname; };
     const handBox = document.getElementById("hand");
@@ -283,16 +353,27 @@ function startTable() {
     const tiles = won ? hand.concat([drawn]).slice().sort((a, b) => a - b) : [];
     root.innerHTML = `<div class="mj-screen">
       <div class="turn-hint">请把手机横过来</div>
-      <div class="slim-bar"><button class="ghost" id="back" type="button">返回</button><span>第 ${handNo}/4 副</span><span>累计 ${score} 分</span><span class="spacer"></span></div>
-      <div class="mj-wood"><div class="mj-felt-table"><div class="mj-result">
-        <h2>${won ? award.label : "没胡成"}</h2>
-        <div>${detail}${tail}</div>
-        ${tiles.length ? `<div class="hand-scroll">${tiles.map(t => `<div class="tile">${tileSvg(t)}</div>`).join("")}</div>` : ""}
-        <div class="slim-bar">${done ? `<button id="again" type="button">再坐一回</button>` : `<button id="next" type="button">下一副</button>`}<button class="ghost" id="leave" type="button">返回</button></div>
-      </div></div></div></div>`;
+      <div class="night">
+        ${nightStreet()}
+        ${personMark("对家", "seat-dui.png", "dui")}
+        ${personMark("上家", "seat-shang.png", "shang")}
+        ${personMark("下家", "seat-xia.png", "xia")}
+        ${personMark("自家", "seat-self.png", "self")}
+        <div class="mj-wood"><div class="mj-felt"><div class="mj-result">
+          <h2>${won ? award.label : "没胡成"}</h2>
+          <div>${detail}${tail}</div>
+          ${tiles.length ? `<div class="hand-scroll">${tiles.map(t => `<div class="tile">${tileSvg(t)}</div>`).join("")}</div>` : ""}
+        </div></div></div>
+        <div class="plaque-row">
+          <span class="plaque">第 ${handNo}/4 副</span>
+          <span class="plaque">累计 ${score} 分</span>
+          ${done ? `<button class="plaque" id="again" type="button">再坐一回</button>` : `<button class="plaque" id="next" type="button">下一副</button>`}
+          <button class="plaque" id="back" type="button">返回</button>
+        </div>
+      </div>
+    </div>`;
     const leave = () => { location.href = location.pathname; };
     document.getElementById("back").onclick = leave;
-    document.getElementById("leave").onclick = leave;
     if (done) document.getElementById("again").onclick = startTable;
     else document.getElementById("next").onclick = () => { handNo++; deal(); };
   }
