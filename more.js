@@ -236,7 +236,7 @@ function startTable() {
         ${personMark("上家", "seat-shang.png", "shang")}
         ${personMark("下家", "seat-xia.png", "xia")}
         ${personMark("自家", "seat-self.png", "self")}
-        <div class="mj-table"><div class="mj-wood"><div class="mj-felt">
+        <div class="mj-stage"><div class="mj-table"><div class="mj-wood"><div class="mj-felt">
           <div class="wall wall-top">${twoRows(slots.top)}</div>
           <div class="wall wall-left">${twoCols(slots.left)}</div>
           <div class="wall wall-right">${twoCols(slots.right)}</div>
@@ -250,7 +250,7 @@ function startTable() {
           <div class="seat-hand">
             <div class="hand-scroll" id="hand-scroll"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
           </div>
-        </div></div></div>
+        </div></div></div><div class="mj-apron"></div></div>
         <div class="plaque-row">
           <button class="plaque" id="back" type="button">返回</button>
           <span class="plaque">第 ${handNo}/4 副</span>
@@ -321,11 +321,11 @@ function startTable() {
         ${personMark("上家", "seat-shang.png", "shang")}
         ${personMark("下家", "seat-xia.png", "xia")}
         ${personMark("自家", "seat-self.png", "self")}
-        <div class="mj-table"><div class="mj-wood"><div class="mj-felt"><div class="mj-result">
+        <div class="mj-stage"><div class="mj-table"><div class="mj-wood"><div class="mj-felt"><div class="mj-result">
           <h2>${won ? award.label : "没胡成"}</h2>
           <div>${detail}${tail}</div>
           ${tiles.length ? `<div class="hand-scroll">${tiles.map(t => `<div class="tile">${tileSvg(t)}</div>`).join("")}</div>` : ""}
-        </div></div></div></div>
+        </div></div></div></div><div class="mj-apron"></div></div>
         <div class="plaque-row">
           <span class="plaque">第 ${handNo}/4 副</span>
           <span class="plaque">累计 ${score} 分</span>
