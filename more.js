@@ -158,7 +158,7 @@ function nightStreet() {
   return `<img class="night-img" src="art/night-market.jpg" alt="">`;
 }
 function wallSlots(n) {
-  const full = { top: 22, left: 8, right: 8, bottom: 14 };
+  const full = { top: 24, left: 12, right: 12, bottom: 16 };
   const cap = full.top + full.left + full.right + full.bottom;
   if (n >= cap) return full;
   const ratio = Math.max(n, 0) / cap;
@@ -236,7 +236,7 @@ function startTable() {
         ${personMark("上家", "seat-shang.png", "shang")}
         ${personMark("下家", "seat-xia.png", "xia")}
         ${personMark("自家", "seat-self.png", "self")}
-        <div class="mj-stage"><div class="mj-table"><div class="mj-wood"><div class="mj-felt">
+        <div class="mj-stage"><i class="carve carve-a"></i><i class="carve carve-b"></i><i class="carve carve-c"></i><i class="carve carve-d"></i><div class="mj-table"><svg class="mj-rails" viewBox="0 0 548 212" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="mjkey" width="22" height="14" patternUnits="userSpaceOnUse"><path d="M1 7 H8 V2 H15 V7 H21 M8 12 H15" fill="none" stroke="#f6e2b4" stroke-width="1.3"/></pattern></defs><path fill="url(#mjkey)" fill-rule="evenodd" opacity=".9" d="M99,0 L449,0 L548,212 L0,212 Z M142,26 L406,26 L499,212 L49,212 Z"/><path d="M142,26 L406,26 L499,212 L49,212 Z" fill="none" stroke="#f6e2b4" stroke-width="3"/></svg><div class="mj-wood"><div class="mj-felt">
           <div class="wall wall-top">${twoRows(slots.top)}</div>
           <div class="wall wall-left">${twoCols(slots.left)}</div>
           <div class="wall wall-right">${twoCols(slots.right)}</div>
@@ -321,7 +321,7 @@ function startTable() {
         ${personMark("上家", "seat-shang.png", "shang")}
         ${personMark("下家", "seat-xia.png", "xia")}
         ${personMark("自家", "seat-self.png", "self")}
-        <div class="mj-stage"><div class="mj-table"><div class="mj-wood"><div class="mj-felt"><div class="mj-result">
+        <div class="mj-stage"><i class="carve carve-a"></i><i class="carve carve-b"></i><i class="carve carve-c"></i><i class="carve carve-d"></i><div class="mj-table"><svg class="mj-rails" viewBox="0 0 548 212" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="mjkey" width="22" height="14" patternUnits="userSpaceOnUse"><path d="M1 7 H8 V2 H15 V7 H21 M8 12 H15" fill="none" stroke="#f6e2b4" stroke-width="1.3"/></pattern></defs><path fill="url(#mjkey)" fill-rule="evenodd" opacity=".9" d="M99,0 L449,0 L548,212 L0,212 Z M142,26 L406,26 L499,212 L49,212 Z"/><path d="M142,26 L406,26 L499,212 L49,212 Z" fill="none" stroke="#f6e2b4" stroke-width="3"/></svg><div class="mj-wood"><div class="mj-felt"><div class="mj-result">
           <h2>${won ? award.label : "没胡成"}</h2>
           <div>${detail}${tail}</div>
           ${tiles.length ? `<div class="hand-scroll">${tiles.map(t => `<div class="tile">${tileSvg(t)}</div>`).join("")}</div>` : ""}
