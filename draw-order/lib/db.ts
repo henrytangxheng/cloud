@@ -2,18 +2,22 @@ import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
-const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const cache = globalThis as unknown as {
   dbPool?: pg.Pool;
   dbLocal?: Promise<PGlite>;
 };
 
+function databaseUrl(): string {
+  return String(process.env["DATABASE_URL"] ?? "").trim();
+}
+
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
-  if (databaseUrl !== "") {
-    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+  const url = databaseUrl();
+  if (url !== "") {
+    cache.dbPool ??= new pg.Pool({ connectionString: url, max: 5 });
     return (await cache.dbPool.query(text, params)).rows as T[];
   }
   cache.dbLocal ??= startLocal().catch((error: unknown) => {
@@ -25,8 +29,9 @@ export async function sql<T = Record<string, unknown>>(
 
 /** 在事务中执行（Postgres 用客户端；PGlite 用 transaction） */
 export async function withTransaction<T>(fn: (query: typeof sql) => Promise<T>): Promise<T> {
-  if (databaseUrl !== "") {
-    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+  const url = databaseUrl();
+  if (url !== "") {
+    cache.dbPool ??= new pg.Pool({ connectionString: url, max: 5 });
     const client = await cache.dbPool.connect();
     try {
       await client.query("begin");

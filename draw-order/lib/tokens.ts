@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { sql } from "./db";
 
 const cache = globalThis as unknown as { drawHmacSecret?: string };
 
@@ -6,20 +7,67 @@ function b64url(input: string | Buffer): string {
   return Buffer.from(input).toString("base64url");
 }
 
+/** 动态读取，避免打包器把缺失的环境变量固化成空值 */
+function envSecret(): string {
+  return String(process.env["DRAW_TOKEN_SECRET"] ?? "").trim();
+}
+
+async function ensureSigningTable(): Promise<void> {
+  await sql(`create table if not exists app_kv (
+    key text primary key,
+    value text not null,
+    created_at timestamptz not null default now()
+  )`);
+}
+
+async function loadOrCreateDbSecret(): Promise<string> {
+  await ensureSigningTable();
+
+  const existing = await sql<{ value: string }>(
+    "select value from app_kv where key = $1 limit 1",
+    ["hmac_secret"],
+  );
+  if (existing[0]?.value && existing[0].value.length >= 16) {
+    return existing[0].value;
+  }
+
+  const generated = randomBytes(32).toString("base64url");
+  await sql(
+    `insert into app_kv (key, value) values ($1, $2)
+     on conflict (key) do nothing`,
+    ["hmac_secret", generated],
+  );
+  const again = await sql<{ value: string }>(
+    "select value from app_kv where key = $1 limit 1",
+    ["hmac_secret"],
+  );
+  const value = again[0]?.value?.trim() ?? "";
+  if (value.length < 16) {
+    throw new Error("signing_secret_unavailable");
+  }
+  return value;
+}
+
 /**
- * 仅使用部署时注入的 DRAW_TOKEN_SECRET。
- * 未配置或过短则拒绝签发，源码不含任何备用密钥。
+ * 签名密钥：优先足够长的 DRAW_TOKEN_SECRET；否则用数据库中持久化的随机密钥。
+ * 源码不含字面量回退密钥。
  */
 export async function getSigningSecret(): Promise<string> {
   if (cache.drawHmacSecret) return cache.drawHmacSecret;
 
-  const fromEnv = process.env.DRAW_TOKEN_SECRET?.trim();
-  if (!fromEnv || fromEnv.length < 16) {
-    throw new Error("signing_secret_unavailable");
+  const fromEnv = envSecret();
+  if (fromEnv.length >= 16) {
+    cache.drawHmacSecret = fromEnv;
+    return fromEnv;
   }
 
-  cache.drawHmacSecret = fromEnv;
-  return fromEnv;
+  try {
+    const fromDb = await loadOrCreateDbSecret();
+    cache.drawHmacSecret = fromDb;
+    return fromDb;
+  } catch {
+    throw new Error("signing_secret_unavailable");
+  }
 }
 
 async function sign(payload: string): Promise<string> {

@@ -3,7 +3,7 @@ import { getClientIp } from "@/lib/client-ip";
 import { LIMITS, createDraw } from "@/lib/lottery";
 import { assertCreateQuota } from "@/lib/rate-limit";
 import { assertSameSiteMutation } from "@/lib/request-guard";
-import { hostCookieName, sealHostProof } from "@/lib/tokens";
+import { getSigningSecret, hostCookieName, sealHostProof } from "@/lib/tokens";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +36,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await getSigningSecret();
     await assertCreateQuota(`create:${ip}`, {
       windowMs: 60 * 60 * 1000,
       maxCreates: LIMITS.createPerHour,
