@@ -246,10 +246,10 @@ function startTable() {
             <div class="disc disc-right">${miniTiles(npc.xia)}</div>
             <div class="disc disc-self" id="river"></div>
           </div>
-          <div class="wall wall-bottom">${twoRows(slots.bottom)}</div>
           <div class="seat-hand">
             <div class="hand-scroll" id="hand-scroll"><div class="hand-main" id="hand"></div><div class="hand-draw" id="draw"></div></div>
           </div>
+          <div class="wall wall-bottom">${twoRows(slots.bottom)}</div>
         </div></div></div><div class="mj-apron"></div></div>
         <div class="plaque-row">
           <button class="plaque" id="back" type="button">返回</button>

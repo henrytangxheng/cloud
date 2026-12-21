@@ -163,16 +163,16 @@
   .night { position:relative; flex:1; min-height:0; overflow:hidden; }
   .night-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 42%; z-index:0; }
   .mj-stage {
-    position:absolute; z-index:2; left:176px; right:176px; top:122px; height:196px;
+    position:absolute; z-index:2; left:176px; right:176px; top:72px; height:200px;
   }
   .mj-rails { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   .mj-table {
-    position:absolute; inset:0 0 48px 0;
+    position:absolute; inset:0 0 50px 0;
     background:#4a2814 url("art/carved-wood.jpg") center / 168px 168px;
     clip-path:polygon(18% 0, 82% 0, 100% 100%, 0 100%);
   }
   .mj-apron {
-    position:absolute; left:-8px; right:-8px; bottom:0; height:52px; z-index:3;
+    position:absolute; left:-8px; right:-8px; bottom:0; height:54px; z-index:3;
     background:
       linear-gradient(180deg, rgba(255,226,170,.35), rgba(0,0,0,.08) 22%, rgba(0,0,0,.42)),
       #4a2814 url("art/carved-wood.jpg") center / 168px 168px;
@@ -193,8 +193,8 @@
   }
   .carve-a { left:17%; top:2px; border-right:0; border-bottom:0; }
   .carve-b { right:17%; top:2px; border-left:0; border-bottom:0; }
-  .carve-c { left:7%; bottom:52px; border-right:0; border-top:0; }
-  .carve-d { right:7%; bottom:52px; border-left:0; border-top:0; }
+  .carve-c { left:7%; bottom:54px; border-right:0; border-top:0; }
+  .carve-d { right:7%; bottom:54px; border-left:0; border-top:0; }
   .mj-wood { position:absolute; inset:0; background:transparent; }
   .mj-felt {
     position:absolute; left:0; right:0; top:16px; bottom:0;
@@ -214,17 +214,17 @@
   }
   .portrait { display:block; object-fit:cover; object-position:center 4%; filter:drop-shadow(0 10px 10px rgba(0,0,0,.6)); }
   .who-dui { top:0; left:50%; transform:translateX(-50%); }
-  .who-dui .portrait { width:228px; height:196px; object-position:center 46%; }
-  .who-dui b { bottom:78px; }
+  .who-dui .portrait { width:188px; height:140px; object-fit:cover; object-position:center 16%; }
+  .who-dui b { bottom:72px; }
   .who-shang { top:96px; left:4px; }
   .who-xia { top:96px; right:4px; }
   .who-shang .portrait, .who-xia .portrait { width:164px; height:214px; }
-  .who-self { left:50%; top:274px; transform:translateX(-50%); z-index:5; }
-  .who-self b { bottom:2px; font-size:13px; padding:1px 6px; }
-  .who-self .portrait { width:132px; height:100px; object-fit:contain; object-position:center bottom; }
+  .who-self { left:50%; top:202px; transform:translateX(-50%); z-index:5; }
+  .who-self b { bottom:8px; font-size:14px; padding:1px 7px; }
+  .who-self .portrait { width:168px; height:170px; object-fit:cover; object-position:center 6%; }
   .wall-top, .wall-bottom { display:flex; flex-direction:column; align-items:center; gap:1px; }
   .wall-top { width:46%; margin:1px auto 0; }
-  .wall-bottom { width:84%; margin:0 auto; }
+  .wall-bottom { width:78%; margin:1px auto 2px; }
   .wall-left, .wall-right {
     position:absolute; top:0; z-index:1;
     display:flex; align-items:flex-start; gap:0;
@@ -237,20 +237,20 @@
   .backs.rear { transform:translateY(1px); }
   .wall-left .backs:last-child { transform:translateX(3px); }
   .wall-right .backs:last-child { transform:translateX(-3px); }
-  .back { width:12px; height:14px; display:block; }
+  .back { width:11px; height:12px; display:block; }
   .wall-left .back, .wall-right .back { width:13px; height:12px; }
   .center-rivers {
-    flex:1; min-height:0; margin:0 42px;
+    flex:0 0 24px; min-height:24px; margin:0 42px;
     display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr auto;
     align-items:center; justify-items:center;
   }
   .disc { display:flex; gap:3px; align-items:center; justify-content:center; min-height:22px; }
   .disc-top, .disc-self { grid-column:1 / -1; }
-  .mini-tile { width:20px; height:28px; flex:0 0 auto; }
+  .mini-tile { width:18px; height:24px; flex:0 0 auto; }
   .mini-tile .mj-face { width:100%; height:100%; }
-  .seat-hand { position:relative; z-index:2; margin-top:auto; padding:0 8px 0; min-width:0; }
+  .seat-hand { position:relative; z-index:2; margin-top:0; margin-bottom:0; padding:0 8px 0; min-width:0; }
   .mj-screen .seat-hand .tile {
-    width:54px; height:56px; min-width:54px; padding:1px 4px 7px 1px; box-sizing:border-box;
+    width:54px; height:52px; min-width:54px; padding:1px 3px 5px 1px; box-sizing:border-box;
     background:linear-gradient(180deg, #fffaf2, #e8d7b8 55%, #d2be9a);
     border-radius:5px 6px 3px 3px;
     box-shadow:4px 0 0 #c4ae88, 0 8px 0 #8d7350, 0 11px 8px rgba(0,0,0,.42);
@@ -259,7 +259,8 @@
     height:100%; border-radius:3px; background:#f8f3e8;
     box-shadow:inset 0 1px 0 #fff, inset 0 0 0 1px #e2d3b4;
   }
-  .mj-screen .hand-scroll { flex:1; padding-bottom:2px; }
+  .mj-screen .hand-scroll { flex:1; padding:0 2px 2px; }
+  .mj-screen .hand-draw { min-height:52px; }
   .plaque-row {
     position:absolute; z-index:6; left:0; right:0; bottom:4px;
     display:flex; justify-content:center; align-items:center; gap:8px;
