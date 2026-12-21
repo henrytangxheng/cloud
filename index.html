@@ -220,8 +220,8 @@
   .who-xia { top:96px; right:4px; }
   .who-shang .portrait, .who-xia .portrait { width:164px; height:214px; }
   .who-self { left:50%; top:312px; transform:translateX(-50%); z-index:5; }
-  .who-self b { bottom:78px; }
-  .who-self .portrait { width:292px; height:208px; object-position:center 8%; }
+  .who-self b { bottom:1px; font-size:12px; padding:0 5px; }
+  .who-self .portrait { width:62px; height:62px; object-fit:contain; object-position:center bottom; }
   .wall-top, .wall-bottom { display:flex; flex-direction:column; align-items:center; gap:1px; }
   .wall-top { width:46%; margin:1px auto 0; }
   .wall-bottom { width:84%; margin:0 auto; }
@@ -261,10 +261,9 @@
   }
   .mj-screen .hand-scroll { flex:1; padding-bottom:2px; }
   .plaque-row {
-    position:absolute; z-index:6; left:12px; right:12px; bottom:6px;
-    display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none;
+    position:absolute; z-index:6; left:0; right:0; bottom:4px;
+    display:flex; justify-content:center; align-items:center; gap:8px;
   }
-  .plaque-side { display:flex; gap:8px; align-items:center; pointer-events:auto; }
   .plaque {
     min-height:32px; min-width:0; padding:2px 10px; border-radius:6px;
     color:#f3e2b6; font-size:15px; font-weight:800;
