@@ -35,7 +35,7 @@ export type KeywordStatus = {
 export const LIMITS = {
   minKeywords: 2,
   maxKeywords: 60,
-  createPerHour: 30,
+  createPerHour: 20,
   failWindowMs: 15 * 60 * 1000,
   maxFails: 5,
   lockMs: 45 * 60 * 1000,
