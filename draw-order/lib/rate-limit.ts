@@ -80,7 +80,7 @@ export async function clearAuthFailures(bucketKey: string): Promise<void> {
   await sql("delete from rate_limits where bucket_key = $1", [bucketKey]);
 }
 
-/** 建场配额：每 IP 每小时最多 N 场 */
+/** 建场配额：每 IP 每小时最多 N 场（防刷库，正常发起人不易触达） */
 export async function assertCreateQuota(
   bucketKey: string,
   opts: { windowMs: number; maxCreates: number },
